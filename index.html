@@ -1,0 +1,2056 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>MAULHELD – Große Klappe, weiche Knie</title>
+<meta name="description" content="Ein eigenständiges Retro-Grab-und-Denkspiel: Maulwurf Bodo hat Höhenangst und 24 Höhlen vor sich. Mit Höhleneditor, in einer einzigen HTML-Datei.">
+<!-- MAULHELD · MIT-Lizenz · © 2026 Oliver Wissmann -->
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; overscroll-behavior: none; }
+  body { display: flex; flex-direction: column; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; font: 16px/1.35 system-ui, sans-serif; color: #fff8e8; }
+  #platz { flex: 1; min-height: 0; min-width: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  #schirm { display: block; cursor: default; touch-action: none; }
+  .werkstatt #schirm { cursor: crosshair; }
+  #pad { display: none; padding: 10px max(10px, env(safe-area-inset-right)) max(18px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); justify-content: space-between; align-items: center; gap: 6px; background: #231820; border-top: 2px solid #6b4128; }
+  .touch #pad { display: flex; } .werkstatt #pad { display: none; }
+  #kreuz { width: 172px; min-width: 124px; height: 148px; border-radius: 26px; background: #4a2c1e; box-shadow: inset 0 0 0 3px #875634; position: relative; touch-action: none; flex: 0 1 auto; }
+  #kreuz i { position: absolute; font: 700 26px/1 monospace; color: #fff2a0; font-style: normal; transform: translate(-50%, -50%); pointer-events: none; }
+  #pad button { border: 0; font: 700 12px/1 monospace; color: #fff; touch-action: none; }
+  #klein { display: flex; flex-direction: column; gap: 8px; flex: none; }
+  #klein button { background: #494150; border-radius: 8px; height: 38px; width: 50px; font-size: 10px; padding: 0; }
+  #zurueck { display: none; } .ruhig #zurueck { display: block; background: #2a6f69 !important; font-size: 17px !important; }
+  #tun { position: relative; width: 138px; height: 142px; flex: none; }
+  #tun button { position: absolute; border-radius: 50%; }
+  #graben { right: 0; bottom: 0; width: 86px; height: 86px; background: #a35a14; box-shadow: 0 5px 0 #6e3a0a; font-size: 13px !important; }
+  #balken { left: 0; top: 4px; width: 64px; height: 64px; background: #96683a; box-shadow: 0 4px 0 #3c2a1e; font-size: 11px !important; }
+  #tun button:active { filter: brightness(1.25); transform: translateY(3px); }
+  @media (orientation: landscape) { .touch #pad { position: fixed; inset: auto 0 0 0; background: none; border: 0; opacity: .6; pointer-events: none; align-items: flex-end; } .touch.werkstatt #pad { display: none; } .touch #pad > * { pointer-events: auto; } #klein { position: fixed; left: max(10px, env(safe-area-inset-left)); top: 10px; } #kreuz { width: clamp(104px, calc(50vw - 75vh - 16px), 172px); min-width: 0; height: 148px; } #tun { width: 90px; height: 164px; } #balken { left: auto; right: 11px; } }
+  @media (max-width: 350px) { #klein button { width: 38px; font-size: 8px; } #pad { padding-left: 6px; padding-right: 6px; gap: 4px; } }
+  /* Werkstatt */
+  #bank { display: none; } .werkstatt #bank { display: block; box-sizing: border-box; background: #2e2027; overflow-y: auto; padding: 10px; touch-action: pan-y; border-top: 3px solid #875634; max-height: 58%; flex: none; }
+  #bank button, #blatt button { font: 600 15px/1.1 system-ui, sans-serif; color: #fff8e8; background: #6b4128; border: 0; border-bottom: 3px solid #3c2a1e; border-radius: 8px; min-height: 42px; padding: 6px 10px; cursor: pointer; touch-action: manipulation; }
+  #bank button:active, #blatt button:active { transform: translateY(2px); border-bottom-width: 1px; } #bank button:disabled { opacity: .4; }
+  #bank button:focus-visible, #blatt button:focus-visible, #blatt input:focus-visible, #blatt select:focus-visible, #blatt textarea:focus-visible { outline: 3px solid #ffd23e; outline-offset: 1px; }
+  #bank .an { background: #e39a1c; color: #2b1808; } #bank .los, #blatt .los { background: #33804a; border-bottom-color: #1d4a35; }
+  .oben, .reihe { display: flex; gap: 6px; margin: 6px 0; } .oben > *, .reihe > * { flex: 1; } .oben .los { flex: 2; font-size: 17px; }
+  .wz { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 5px; margin: 8px 0 4px; } #bank .wz button { padding: 3px; min-height: 46px; background: #1a1216; } #bank .wz button.an { background: #ffd23e; } .wz canvas { width: 36px; height: 36px; image-rendering: pixelated; display: block; margin: auto; }
+  .wzname { font-size: 14px; min-height: 19px; color: #e2bd85; } .stand { padding: 7px 10px; border-radius: 8px; background: #494150; font-size: 15px; } .stand.gut { background: #33804a; } .stand.schlecht { background: #8c2434; }
+  #blatt { position: fixed; inset: 0; margin: auto; width: min(440px, calc(100vw - 24px)); max-height: calc(100vh - 24px); height: fit-content; overflow-y: auto; box-sizing: border-box; padding: 16px; background: #2e2027; border: 3px solid #875634; border-radius: 12px; box-shadow: 0 0 0 100vmax rgba(0,0,0,.6); touch-action: pan-y; z-index: 5; } #blatt[hidden] { display: none; }
+  #blatt h2 { margin: 0 0 10px; font-size: 21px; color: #ffd23e; } #blatt p { margin: 8px 0; } #blatt .klein { font-size: 14px; color: #e2bd85; } #blatt .rot { color: #ff9d8a; font-weight: 600; }
+  #blatt label { display: flex; align-items: center; gap: 10px; margin: 7px 0; } #blatt label span { flex: 1; } #blatt input, #blatt select, #blatt textarea { font: 16px/1.3 system-ui, sans-serif; color: #fff8e8; background: #1a1216; border: 2px solid #6b4128; border-radius: 7px; padding: 7px; box-sizing: border-box; min-height: 40px; user-select: text; -webkit-user-select: text; } #blatt label input, #blatt label select { width: 190px; } #blatt textarea { width: 100%; font-family: monospace; font-size: 13px; word-break: break-all; } #blatt input[type=file] { width: 100%; margin-top: 6px; }
+  .eintrag { display: flex; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px solid #4a2c1e; flex-wrap: wrap; } .eintrag b { flex: 1; min-width: 120px; } .eintrag span { font-size: 13px; color: #e2bd85; } .liste { max-height: 40vh; overflow-y: auto; }
+  @media (orientation: landscape) { .werkstatt { flex-direction: row; } .werkstatt #bank { width: min(330px, 42vw); max-height: none; height: 100%; border-top: 0; border-left: 3px solid #875634; } }
+</style>
+</head>
+<body>
+<div id="platz"><canvas id="schirm" aria-label="MAULHELD, ein Grab- und Denkspiel. Pfeiltasten laufen und graben, Leertaste mit Richtung gräbt ohne Schritt, E lässt einen Balken stehen.">Dieses Spiel braucht einen Browser mit Canvas.</canvas></div>
+<div id="pad" aria-label="Touch-Steuerung">
+  <div id="kreuz"><i style="left:14%;top:50%">◀</i><i style="left:86%;top:50%">▶</i><i style="left:50%;top:15%">▲</i><i style="left:50%;top:85%">▼</i></div>
+  <div id="klein"><button id="zurueck" data-k="zurueck" aria-label="Schritt zurücknehmen">↶</button><button data-k="pause">PAUSE</button><button data-k="neu">NEU</button><button data-t="8">LEISE</button></div>
+  <div id="tun"><button id="balken" data-k="z">BALKEN</button><button id="graben" data-k="F">GRABEN</button></div>
+</div>
+<div id="bank" aria-label="Werkstatt"></div>
+<div id="blatt" role="dialog" aria-modal="true" aria-label="Werkstatt" hidden></div>
+<script>
+(() => {
+'use strict';
+// ─── MAULHELD · Grundwerte ───────────────────────────────────────────────────
+// Alle Dateien in src/ werden von tools/build.mjs in EINE Funktion gepackt und teilen sich einen Namensraum.
+const VERSION = '1.0';
+const W = 480, H = 320;            // Bildspeicher
+const K = 20;                      // Kantenlänge eines Feldes
+const KOPF = 20;                   // Höhe der Anzeigeleiste
+const IW = 320, IH = 200;          // Innenbild für das Logo, 40 × 25 Zeichen
+const BX = (W - IW) / 2, BY = (H - IH) / 2;
+const HZ = 50;                     // Bildtakt. Ein Spieltakt dauert je nach Tempo 6 bis 10 Bildtakte.
+
+// Farben. Vorn die allgemeinen, dann vier Reihen je Gegend, am Ende die sechs Originalfarben des WS-Logos.
+const PAL = ['#000000', '#fff8e8', '#17131c', '#2b2430', '#494150', '#6f6673', '#9a919a', '#c9c1c1',   // 0 Schwarz, 1 Weiß, 2–7 Grau
+  '#2a1a1c', '#4a2f2c', '#6e4a3e', '#936953', '#b88e6c',                                  // 8–12 Fell
+  '#b5566a', '#e58a8f', '#ffc2b8',                                                                     // 13–15 Pfoten, Nase
+  '#a35a14', '#e39a1c', '#ffd23e', '#fff2a0',                                                          // 16–19 Helm, Lampe
+  '#8c2434', '#d0433f', '#ff7d5a',                                                                     // 20–22 Rot
+  '#1d4a35', '#33804a', '#6cb952', '#b8e070',                                                          // 23–26 Grün
+  '#0e2b45', '#17507a', '#2b86b0', '#6cc7dc', '#c6f1f2',                                               // 27–31 Wasser
+  '#2a4f5c', '#3f9c95', '#83e0b8', '#dcffd8',                                                          // 32–35 Pilze
+  '#3c2a1e', '#6a4627', '#96683a', '#c3935a', '#e2bd85'];                                              // 36–40 Holz
+const SCHWARZ = 0, WEISS = 1, G0 = 2, G1 = 3, G2 = 4, G3 = 5, G4 = 6, G5 = 7, F0 = 8, F1 = 9, F2 = 10, F3 = 11, F4 = 12, P0 = 13, P1 = 14, P2 = 15,
+  Y0 = 16, Y1 = 17, Y2 = 18, Y3 = 19, R0 = 20, R1 = 21, R2 = 22, GR0 = 23, GR1 = 24, GR2 = 25, GR3 = 26, W0 = 27, W1 = 28, W2 = 29, W3 = 30, W4 = 31,
+  T0 = 32, T1 = 33, T2 = 34, T3 = 35, H0 = 36, H1 = 37, H2 = 38, H3 = 39, H4 = 40;
+const ROT = R1, NACHT = G0;
+const reihe = (...f) => f.map((c) => PAL.push(c) - 1);
+// Je Gegend: Erde (dunkel nach hell), Fels, Hintergrund der Gänge, Kristall
+const FARBEN = [
+  { erde: reihe('#4a2c1e', '#6b4128', '#875634', '#a56f43', '#c79460'), fels: reihe('#2f3a34', '#4b5b4b', '#6d8064', '#9bad84'), gang: reihe('#1a1216', '#231820', '#2e2027'), kristall: reihe('#1c4d8a', '#3a86d8', '#7cc4ff', '#dff4ff') },
+  { erde: reihe('#3f3226', '#5b4a35', '#776346', '#947d58', '#b8a075'), fels: reihe('#33343f', '#50525f', '#747683', '#a2a3a9'), gang: reihe('#14141b', '#1c1c26', '#262733'), kristall: reihe('#8a3a12', '#dd6f1c', '#ffb340', '#fff0b8') },
+  { erde: reihe('#3a2440', '#543457', '#6f486c', '#8d6184', '#b185a0'), fels: reihe('#24374a', '#37536a', '#54778a', '#83a6ad'), gang: reihe('#120f1f', '#1a162b', '#241f39'), kristall: reihe('#7c1f62', '#cc3f94', '#ff8cc6', '#ffe2f2') },
+  { erde: reihe('#1f3440', '#2e4a55', '#43636a', '#5f8083', '#88a6a0'), fels: reihe('#2b2742', '#433d61', '#635b84', '#9088ab'), gang: reihe('#0b1220', '#101a2c', '#18263b'), kristall: reihe('#1c6a3c', '#37b45c', '#8df07e', '#efffd0') },
+];
+const [WSBLAU, WSRAHMEN, WSW, WSS, WSHELL, WSGRAU] = reihe('#352879', '#6c5eb5', '#70a4b2', '#b8c76f', '#ffffff', '#959595');
+const HIMMEL = reihe('#3b2a5c', '#6b3f78', '#b05a7c', '#e88a6c', '#ffc27a', '#ffe9b0');
+
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const rnd = (n = 1) => Math.random() * n;            // nur für Schmuck, nie für die Spiellogik
+const fest = (i) => { const s = Math.sin(i * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s); };   // immer derselbe „Zufall“, nur für Bilder
+
+// Drei Grade. Die Regeln und die Höhlen sind überall gleich, darum gilt jede bewiesene Lösung für alle.
+const GRADE = [
+  { name: 'Gemütlich', takt: 10, zeit: 1.7, helme: 5, mal: 1, text: 'Langsam, viel Lampenöl, fünf Helme' },
+  { name: 'Normal', takt: 8, zeit: 1.25, helme: 4, mal: 2, text: 'Zügig, genug Lampenöl, vier Helme' },
+  { name: 'Flink', takt: 6, zeit: 1, helme: 3, mal: 3, text: 'Schnell, knappes Lampenöl, drei Helme' },
+];
+const S = { grad: 1, ruhig: false, crt: true };        // Einstellungen, gelten überall
+
+// localStorage darf fehlen (Privatmodus, file://), das Spiel läuft trotzdem
+const Speicher = {
+  lies(k, d) { try { const v = localStorage.getItem('maulheld.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } },
+  schreib(k, v) { try { localStorage.setItem('maulheld.' + k, JSON.stringify(v)); return true; } catch { return false; } },
+};
+{ const e = Speicher.lies('einstellung', {}); if (e && typeof e === 'object') { S.grad = clamp(e.grad | 0, 0, 2); if (!('grad' in e)) S.grad = 1; S.ruhig = !!e.ruhig; S.crt = e.crt !== false; } }
+const merkEinstellung = () => Speicher.schreib('einstellung', { grad: S.grad, ruhig: S.ruhig, crt: S.crt });
+
+// ─── Zeichensatz ─────────────────────────────────────────────────────────────
+// Eigener 8×8-Zeichensatz. Jede Zeile ein Byte, höchstes Bit links.
+const FONT = {};
+(() => {
+  const roh = `
+A 7CC6C6FEC6C6C6|B FCC6C6FCC6C6FC|C 7CC6C0C0C0C67C|D F8CCC6C6C6CCF8|E FEC0C0F8C0C0FE|F FEC0C0F8C0C0C0
+G 7CC6C0DEC6C67E|H C6C6C6FEC6C6C6|I 7E18181818187E|J 3E060606C6C67C|K C6CCD8F0D8CCC6|L C0C0C0C0C0C0FE
+M C6EEFED6C6C6C6|N C6E6F6DECEC6C6|O 7CC6C6C6C6C67C|P FCC6C6FCC0C0C0|Q 7CC6C6C6D6CC76|R FCC6C6FCD8CCC6
+S 7CC6C07C06C67C|T 7E181818181818|U C6C6C6C6C6C67C|V C6C6C6C66C3810|W C6C6C6D6FEEEC6|X C66C3838386CC6
+Y 6666663C181818|Z FE0C183060C0FE|Ä 7CC6C6FEC6C6C6|Ö 7CC6C6C6C6C67C|Ü C6C6C6C6C6C67C|ß 78CCCCD8CCC6DC
+0 7CC6CED6E6C67C|1 1838181818187E|2 7CC6061C70C0FE|3 7CC6063C06C67C|4 1C3C6CCCFE0C0C|5 FEC0FC0606C67C
+6 7CC0C0FCC6C67C|7 FE060C18303030|8 7CC6C67CC6C67C|9 7CC6C67E06067C
+. 00000000003030|, 0000000000303060|! 18181818001818|? 7CC6061C180018|: 00303000303000|; 0030300030306000
+" 6C6C4800000000|' 18181000000000|( 0C18303030180C|) 30180C0C0C1830|- 0000007E000000|+ 0018187E181800
+* 006C38FE386C00|/ 02060C18306040|= 00007E007E0000|< 0C18306030180C|> 6030180C183060|# 6C6CFE6CFE6C6C
+$ 187ED07C16FC30|% 62660C18306646|& 386C3876DCCC76|§ 3C603C663C063C|@ 7CC6DEDEDEC07E|[ 3C30303030303C
+] 3C0C0C0C0C0C3C|_ 00000000000000FE|♥ 006CFEFE7C3810|← 003060FE603000|→ 00180CFE0C1800|↑ 183C7E18181818
+↓ 181818187E3C18|█ FFFFFFFFFFFFFFFF|╱ 03070E1C3870E0C0|╲ C0E070381C0E0703|© 3C429DA1A19D423C|★ 1010FE7C386C44
+^ 10386C00000000|~ 0076DC00000000|\\ 406030180C0602|· 00000018180000`;
+  for (const eintrag of roh.trim().split(/[\n|]/)) {
+    const hex = eintrag.slice(2).padEnd(16, '0');
+    FONT[eintrag[0]] = Uint8Array.from({ length: 8 }, (_, i) => parseInt(hex.substr(i * 2, 2), 16));
+  }
+})();
+for (const [z, h] of [['°', '3C66663C00000000'], ['∞', '0000769999760000'], ['×', '0000663C183C6600'], ['✦', '10107CFE7C101000'], ['●', '003C7E7E7E7E3C00'], ['–', '0000007E00000000'], ['„', '0000000000363624'], ['“', '3636240000000000'], ['…', '000000000000DB00'], [';', '0030300030306000']])
+  FONT[z] = Uint8Array.from({ length: 8 }, (_, i) => parseInt(h.substr(i * 2, 2), 16));
+const gross = (s) => String(s).replace(/ß/g, '\u0001').toUpperCase().replace(/\u0001/g, 'ß');
+
+// ─── Grafik ──────────────────────────────────────────────────────────────────
+// Ein Byte pro Pixel, Inhalt: Farbnummer aus PAL. Gezeichnet wird ausschließlich hier hinein.
+const fb = new Uint8Array(W * H);
+let ox = 0, oy = 0;                          // Ursprung (für Rahmen und Wackeln)
+let cx0 = 0, cy0 = 0, cx1 = W, cy1 = H;      // Clipping
+let rahmen = SCHWARZ;                        // Rahmenfarbe
+let gerahmt = false;                         // Bild mit farbigem Rahmen (nur das Logo)
+let zwang = -1;                              // >= 0: alles in dieser Farbe malen (für Konturen)
+
+// (Rahmenmaße kommen aus 00-config.js)
+function bildInnen(sx = 0, sy = 0) { ox = BX + sx; oy = BY + sy; cx0 = BX; cy0 = BY; cx1 = BX + IW; cy1 = BY + IH; }
+function bildVoll() { ox = 0; oy = 0; cx0 = 0; cy0 = 0; cx1 = W; cy1 = H; }
+function cls(c) { fb.fill(c); }
+
+function px(x, y, c) {
+  if (zwang >= 0) c = zwang;
+  x = (x + ox) | 0; y = (y + oy) | 0;
+  if (x >= cx0 && x < cx1 && y >= cy0 && y < cy1) fb[y * W + x] = c;
+}
+function rect(x, y, w, h, c) {
+  if (zwang >= 0) c = zwang;
+  const x0 = Math.max(cx0, Math.round(x + ox)), y0 = Math.max(cy0, Math.round(y + oy));
+  const x1 = Math.min(cx1, Math.round(x + ox + w)), y1 = Math.min(cy1, Math.round(y + oy + h));
+  for (let j = y0; j < y1; j++) if (x1 > x0) fb.fill(c, j * W + x0, j * W + x1);
+}
+function box(x, y, w, h, c) { rect(x, y, w, 1, c); rect(x, y + h - 1, w, 1, c); rect(x, y, 1, h, c); rect(x + w - 1, y, 1, h, c); }
+function line(x0, y0, x1, y1, c) {
+  x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
+  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let e = dx + dy;
+  for (let n = 0; n < 2000; n++) {
+    px(x0, y0, c);
+    if (x0 === x1 && y0 === y1) break;
+    const e2 = 2 * e;
+    if (e2 >= dy) { e += dy; x0 += sx; }
+    if (e2 <= dx) { e += dx; y0 += sy; }
+  }
+}
+// Konische Kapsel: der Baustein für alles Runde
+function limb(x0, y0, x1, y1, r0, r1, c) {
+  const rm = Math.max(r0, r1), dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy || 1e-6;
+  for (let y = Math.floor(Math.min(y0, y1) - rm); y <= Math.max(y0, y1) + rm; y++) {
+    for (let x = Math.floor(Math.min(x0, x1) - rm); x <= Math.max(x0, x1) + rm; x++) {
+      const t = clamp(((x - x0) * dx + (y - y0) * dy) / l2, 0, 1), r = r0 + (r1 - r0) * t;
+      const ex = x - x0 - dx * t, ey = y - y0 - dy * t;
+      if (ex * ex + ey * ey <= r * r) px(x, y, c);
+    }
+  }
+}
+const disc = (x, y, r, c) => limb(x, y, x, y, r, r, c);
+function ellipse(x, y, rx, ry, c) {
+  for (let j = -Math.ceil(ry); j <= ry; j++) for (let i = -Math.ceil(rx); i <= rx; i++)
+    if ((i * i) / (rx * rx) + (j * j) / (ry * ry) <= 1) px(x + i, y + j, c);
+}
+function poly(p, c) {
+  let a = 1e9, b = -1e9;
+  for (const q of p) { a = Math.min(a, q[1]); b = Math.max(b, q[1]); }
+  for (let y = Math.ceil(a); y <= b; y++) {
+    const xs = [];
+    for (let i = 0; i < p.length; i++) {
+      const [x0, y0] = p[i], [x1, y1] = p[(i + 1) % p.length];
+      if ((y0 <= y && y1 > y) || (y1 <= y && y0 > y)) xs.push(x0 + ((y - y0) / (y1 - y0)) * (x1 - x0));
+    }
+    xs.sort((m, n) => m - n);
+    for (let i = 0; i + 1 < xs.length; i += 2) rect(Math.round(xs[i]), y, Math.max(1, Math.round(xs[i + 1]) - Math.round(xs[i])), 1, c);
+  }
+}
+// Geordnetes Dithering (Bayer 4×4): so bekommt man weiche Verläufe aus wenigen Farben
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+function verlauf(x, y, w, h, farben) {
+  const n = farben.length - 1;
+  for (let j = 0; j < h; j++) {
+    const f = (j / h) * n, k = Math.min(n - 1, f | 0), t = (f - k) * 16;
+    for (let i = 0; i < w; i++) px(x + i, y + j, BAYER[((y + j) & 3) * 4 + ((x + i) & 3)] < t ? farben[k + 1] : farben[k]);
+  }
+}
+
+function text(s, x, y, c, sc = 1, hg = -1) {
+  s = gross(s);
+  for (let k = 0; k < s.length; k++) {
+    const g = FONT[s[k]];
+    if (hg >= 0) rect(x + k * 8 * sc, y, 8 * sc, 8 * sc, hg);
+    if (!g) continue;
+    const gx = x + k * 8 * sc;
+    if (gx + ox > cx1 || gx + ox + 8 * sc < cx0) continue;
+    for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++)
+      if (g[j] & (128 >> i)) { if (sc === 1) px(gx + i, y + j, c); else rect(gx + i * sc, y + j * sc, sc, sc, c); }
+    if (s[k] === 'Ä' || s[k] === 'Ö' || s[k] === 'Ü') { rect(gx + sc, y - 2 * sc, 2 * sc, sc, c); rect(gx + 5 * sc, y - 2 * sc, 2 * sc, sc, c); }   // Punkte über der Zeile, sonst sähen sie klein aus
+  }
+}
+const mitte = (s, y, c, sc = 1, hg = -1) => text(s, Math.round((IW - gross(s).length * 8 * sc) / 2), y, c, sc, hg);
+function schatten(s, x, y, c, sc = 1) { text(s, x + 1, y + 1, SCHWARZ, sc); text(s, x, y, c, sc); }
+function mitteS(s, y, c, sc = 1) { mitte(s, y + 1, SCHWARZ, sc); mitte(s, y, c, sc); }
+// Umbruch auf n Zeichen
+function umbruch(s, n) {
+  const out = []; let z = '';
+  for (const w of s.split(' ')) { if ((z + ' ' + w).trim().length > n) { out.push(z); z = w; } else z = (z + ' ' + w).trim(); }
+  if (z) out.push(z);
+  return out;
+}
+
+// Logo-Schrift: 8×8-Glyphe, zweimal mit Scale2x geglättet, dazu Verlauf, Kontur und Schatten
+const logoCache = {};
+function glyph4(ch) {
+  if (logoCache[ch]) return logoCache[ch];
+  let n = 10, b = new Uint8Array(100);
+  const g = FONT[ch] || FONT[' '] || new Uint8Array(8);
+  for (let j = 0; j < 8; j++) for (let i = 0; i < 8; i++) if (g[j] & (128 >> i)) b[(j + 1) * n + i + 1] = 1;
+  for (let r = 0; r < 2; r++) {
+    const m = n * 2, o = new Uint8Array(m * m), at = (x, y) => (x < 0 || y < 0 || x >= n || y >= n ? 0 : b[y * n + x]);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const p = at(x, y), A = at(x, y - 1), B = at(x + 1, y), C = at(x - 1, y), D = at(x, y + 1);
+      o[2 * y * m + 2 * x] = C === A && C !== D && A !== B ? A : p;
+      o[2 * y * m + 2 * x + 1] = A === B && A !== C && B !== D ? B : p;
+      o[(2 * y + 1) * m + 2 * x] = D === C && D !== B && C !== A ? C : p;
+      o[(2 * y + 1) * m + 2 * x + 1] = B === D && B !== A && D !== C ? D : p;
+    }
+    b = o; n = m;
+  }
+  return (logoCache[ch] = { b, n });
+}
+function logo(s, x, y, farbe, opt = {}) {
+  const { schraeg = 0.2, abstand = 33, kontur = SCHWARZ, tief = 3, tiefFarbe = R0 } = opt;
+  s = gross(s);
+  const lauf = (dx, dy, f) => {
+    for (let k = 0; k < s.length; k++) {
+      const { b, n } = glyph4(s[k]);
+      for (let j = 0; j < n; j++) { const sh = Math.round((n - j) * schraeg);
+        for (let i = 0; i < n; i++) if (b[j * n + i]) px(x + k * abstand + i + sh + dx - 4, y + j + dy - 4, typeof f === 'function' ? f(j - 4, k) : f); }
+    }
+  };
+  for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1], [tief + 1, tief], [tief, tief + 1], [tief - 1, tief]]) lauf(a, b, kontur);
+  for (let t = tief; t > 0; t--) lauf(t, t, tiefFarbe);
+  lauf(0, 0, farbe);
+}
+
+// Bildchen aus Zeichenketten: '.' ist durchsichtig, sonst ein Zeichen aus dem Farbschlüssel
+function bild(z, x, y, spiegeln = false, sc = 1) {
+  for (let j = 0; j < z.length; j++) for (let i = 0; i < z[j].length; i++) {
+    const c = z[j][spiegeln ? z[j].length - 1 - i : i];
+    if (c !== '.') { const f = parseInt(c, 36); if (sc === 1) px(x + i, y + j, f); else rect(x + i * sc, y + j * sc, sc, sc, f); }
+  }
+}
+// Alles, was f malt, bekommt eine schwarze Kontur: erst viermal versetzt in Schwarz, dann richtig
+function umriss(f, c = SCHWARZ) {
+  const a = ox, b = oy; zwang = c;
+  for (const [i, j] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { ox = a + i; oy = b + j; f(); }
+  zwang = -1; ox = a; oy = b; f();
+}
+
+// ── Ausgabe auf die Leinwand ─────────────────────────────────────────────────
+const LUT = Uint32Array.from(PAL, (h) => (255 << 24) | (parseInt(h.slice(5, 7), 16) << 16) | (parseInt(h.slice(3, 5), 16) << 8) | parseInt(h.slice(1, 3), 16));
+const Schirm = {
+  init(canvas) {
+    this.cv = canvas; this.ctx = canvas.getContext('2d');
+    this.klein = document.createElement('canvas'); this.klein.width = W; this.klein.height = H;
+    this.kctx = this.klein.getContext('2d'); this.img = this.kctx.createImageData(W, H);
+    this.buf = new Uint32Array(this.img.data.buffer); this.k = 0; this.bg = -1;
+  },
+  passen(bw, bh) {   // intern ganzzahlig vergrößert, damit jedes Pixel gleich groß ist; der Browser passt den Rest weich ein
+    const dpr = window.devicePixelRatio || 1;
+    const f = Math.max(0.2, Math.min((bw * dpr) / W, (bh * dpr) / H)), k = clamp(Math.ceil(f - 0.02), 1, 8);
+    if (k !== this.k) {
+      this.k = k; this.cv.width = W * k; this.cv.height = H * k; this.zeilen = null;
+      if (k >= 2) {
+        const z = document.createElement('canvas'); z.width = 1; z.height = H * k; const c = z.getContext('2d');
+        c.fillStyle = 'rgba(0,0,0,.16)'; for (let y = 0; y < H; y++) c.fillRect(0, y * k + k - Math.max(1, Math.round(k / 4)), 1, Math.max(1, Math.round(k / 4)));
+        this.zeilen = z;
+      }
+    }
+    const cw = (W * f) / dpr;
+    this.cv.style.width = cw + 'px'; this.cv.style.height = (cw * H) / W + 'px';
+  },
+  zeigen() {
+    for (let i = 0; i < fb.length; i++) this.buf[i] = LUT[fb[i]];
+    this.kctx.putImageData(this.img, 0, 0);
+    const c = this.ctx, w = this.cv.width, h = this.cv.height;
+    c.imageSmoothingEnabled = false; c.drawImage(this.klein, 0, 0, w, h);
+    // Bei farbigem Rahmen liegen die Zeilen nur über dem Innenbild, sonst sähe man am Fensterrand eine Naht
+    if (S.crt && this.zeilen) { const k = this.k; if (gerahmt) c.drawImage(this.zeilen, 0, BY * k, 1, IH * k, BX * k, BY * k, IW * k, IH * k); else c.drawImage(this.zeilen, 0, 0, w, h); }
+    const bg = gerahmt ? fb[0] : 0; if (bg !== this.bg) { this.bg = bg; document.body.style.backgroundColor = PAL[this.bg]; }   // der Rahmen reicht bis zum Fensterrand
+  },
+};
+// Rahmen um das Innenbild malen; muster(y) liefert auf Wunsch eine Farbe pro Zeile
+function rahmenMalen(muster) {
+  for (let y = 0; y < H; y++) {
+    const c = muster ? muster(y) : rahmen;
+    if (y < BY || y >= BY + IH) fb.fill(c, y * W, y * W + W);
+    else { fb.fill(c, y * W, y * W + BX); fb.fill(c, y * W + BX + IW, y * W + W); }
+  }
+}
+
+// ─── Klang ───────────────────────────────────────────────────────────────────
+// Alles entsteht live per Web Audio, ohne eine einzige Tondatei. Kleiner Klangchip:
+// Pulswelle mit wandernder Breite, Dreieck, Sägezahn, Rauschen, Filter und Arpeggios im 50-Hz-Takt.
+const NOTEN = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+function hz(n) {   // 'A4', 'D#5', 'Bb3'
+  let i = 1, s = NOTEN[n[0]];
+  if (n[i] === '#') { s++; i++; } else if (n[i] === 'b') { s--; i++; }
+  return 440 * 2 ** ((s + 12 * (parseInt(n.slice(i), 10) + 1) - 69) / 12);
+}
+
+const Ton = {
+  ctx: null, an: Speicher.lies('ton', true), psst: Speicher.lies('psst', false), song: null, waves: {},
+  init() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+    const c = (this.ctx = new AC());
+    this.master = c.createGain(); this.pegel();
+    const komp = c.createDynamicsCompressor(); komp.threshold.value = -14; komp.ratio.value = 5;
+    this.master.connect(komp); komp.connect(c.destination);
+    this.fx = c.createGain(); this.fx.gain.value = 0.55; this.fx.connect(this.master);
+    const n = c.createBuffer(1, c.sampleRate, c.sampleRate), d = n.getChannelData(0);
+    let v = 0; for (let i = 0; i < d.length; i++) { if (i % 3 === 0) v = Math.random() * 2 - 1; d[i] = v; }   // gehaltene Zufallswerte rauschen körniger
+    this.rausch = n;
+    // Echo: jede Gegend hallt anders (Feld echo im Stück)
+    const e = c.createDelay(1), r = c.createGain(), f = c.createBiquadFilter(); e.delayTime.value = 0.33; r.gain.value = 0.42; f.type = 'highpass'; f.frequency.value = 500;
+    this.hall = c.createGain(); this.hall.connect(e); e.connect(f); f.connect(r); r.connect(e); f.connect(this.master);
+    if (this.wunsch) { const w = this.wunsch; this.wunsch = null; this.musik(w); }
+  },
+  pegel() { if (this.master) this.master.gain.value = !this.an ? 0 : this.psst ? 0.12 : 0.6; },
+  schalte(was) { this[was] = !this[was]; Speicher.schreib(was === 'an' ? 'ton' : was, this[was]); this.pegel(); },
+  puls(d) {
+    if (!this.waves[d]) {
+      const N = 40, re = new Float32Array(N), im = new Float32Array(N);
+      for (let n = 1; n < N; n++) { re[n] = (2 / (n * Math.PI)) * Math.sin(2 * Math.PI * n * d); im[n] = (2 / (n * Math.PI)) * (1 - Math.cos(2 * Math.PI * n * d)); }
+      this.waves[d] = this.ctx.createPeriodicWave(re, im);
+    }
+    return this.waves[d];
+  },
+  // Ein Ton. f2: Zielfrequenz, w: 'p' (Puls, Breite d), 'sawtooth', 'triangle', 'square'
+  t({ f, f2, w = 'p', d = 0.5, at = 0, dur = 0.1, v = 0.3, a = 0.003, aus = this.fx, arp, vib, cut }) {
+    if (!this.ctx) return;
+    const c = this.ctx, t0 = Math.max(c.currentTime, at || c.currentTime), o = c.createOscillator(), g = c.createGain();
+    if (w === 'p') o.setPeriodicWave(this.puls(d)); else o.type = w;
+    o.frequency.setValueAtTime(f, t0);
+    if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), t0 + dur);
+    if (arp) for (let i = 0, t = t0; t < t0 + dur; i++, t += 0.02) o.frequency.setValueAtTime(f * 2 ** (arp[i % arp.length] / 12), t);
+    if (vib && dur > 0.22) { const l = c.createOscillator(), lg = c.createGain(); l.frequency.value = 6; lg.gain.setValueAtTime(0, t0 + 0.15); lg.gain.linearRampToValueAtTime(f * vib, t0 + 0.35); l.connect(lg); lg.connect(o.frequency); l.start(t0); l.stop(t0 + dur + 0.05); }
+    g.gain.setValueAtTime(0, t0); g.gain.linearRampToValueAtTime(v, t0 + a); g.gain.setValueAtTime(v, t0 + Math.max(a, dur * 0.55)); g.gain.linearRampToValueAtTime(0, t0 + dur);
+    if (cut) { const fl = c.createBiquadFilter(); fl.type = 'lowpass'; fl.Q.value = 7; fl.frequency.setValueAtTime(cut[0], t0); fl.frequency.exponentialRampToValueAtTime(cut[1], t0 + dur); o.connect(fl); fl.connect(g); } else o.connect(g);
+    g.connect(aus); o.start(t0); o.stop(t0 + dur + 0.03);
+  },
+  // Pulsweitenmodulation: Sägezahn minus verzögerter Sägezahn, die Verzögerung wandert
+  pwm(f, at, dur, v, aus) {
+    const c = this.ctx, o = c.createOscillator(), dl = c.createDelay(0.05), inv = c.createGain(), g = c.createGain(), l = c.createOscillator(), lg = c.createGain(), vb = c.createOscillator(), vg = c.createGain();
+    o.type = 'sawtooth'; o.frequency.value = f; dl.delayTime.value = 0.38 / f; l.frequency.value = 0.9; lg.gain.value = 0.22 / f; inv.gain.value = -1;
+    vb.frequency.value = 5.6; vg.gain.setValueAtTime(0, at + 0.18); vg.gain.linearRampToValueAtTime(f * 0.009, at + 0.4); vb.connect(vg); vg.connect(o.frequency);
+    l.connect(lg); lg.connect(dl.delayTime); o.connect(g); o.connect(dl); dl.connect(inv); inv.connect(g);
+    g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(v, at + 0.008); g.gain.linearRampToValueAtTime(v * 0.6, at + dur * 0.7); g.gain.linearRampToValueAtTime(0, at + dur);
+    g.connect(aus); for (const q of [o, l, vb]) { q.start(at); q.stop(at + dur + 0.05); }
+  },
+  r({ f = 2000, f2, q = 1, typ = 'bandpass', at = 0, dur = 0.1, v = 0.3, aus = this.fx }) {
+    if (!this.ctx) return;
+    const c = this.ctx, t0 = Math.max(c.currentTime, at || c.currentTime), s = c.createBufferSource(), fl = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.rausch; s.loop = true; fl.type = typ; fl.Q.value = q; fl.frequency.setValueAtTime(f, t0); if (f2) fl.frequency.exponentialRampToValueAtTime(f2, t0 + dur);
+    g.gain.setValueAtTime(v, t0); g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+    s.connect(fl); fl.connect(g); g.connect(aus); s.start(t0, rnd(0.9)); s.stop(t0 + dur + 0.02);
+  },
+  fxAb(n, x) { const f = FX[n]; if (f && this.ctx) f(this, this.ctx.currentTime, x); },
+
+  // ── Musik ──
+  musik(name) {
+    if (!this.ctx) { this.wunsch = name; return; }
+    if (this.song && this.song.name === name) return;
+    this.stille();
+    const q = MUSIK[name]; if (!q) return;
+    const g = this.ctx.createGain(); g.gain.value = q.v || 0.5; g.connect(this.master);
+    const st = {}, echo = this.ctx.createGain(); echo.gain.value = q.echo || 0; echo.connect(this.hall); for (const n of ['lead', 'zwei', 'arp', 'bass', 'drum']) { st[n] = this.ctx.createGain(); st[n].connect(g); if (n === 'lead' || n === 'zwei' || n === 'arp') st[n].connect(echo); }
+    const s = { name, g, q, st, echo, plan: new Map(), len: 0, i: 0, next: this.ctx.currentTime + 0.06, dt: 60 / q.bpm / 4 };
+    const add = (i, e) => { if (!s.plan.has(i)) s.plan.set(i, []); s.plan.get(i).push(e); };
+    for (const sp of ['lead', 'zwei', 'arp', 'bass']) if (q[sp]) {
+      let i = 0;
+      for (const tok of q[sp].split(/[\s|]+/).filter(Boolean)) { const [n, l] = tok.split(':'); const L = +l || 1; if (n !== '-') add(i, { sp, n, l: L }); i += L; }
+      s.len = Math.max(s.len, i);
+    }
+    if (q.wurzel) q.wurzel.split(' ').forEach((w, takt) => { (q.figur || [0, null, 7, null, 12, null, 7, null]).forEach((o, k) => o !== null && add(takt * 16 + k * 2, { sp: 'bass', n: w, o, l: 2 })); });
+    if (q.drum) for (let i = 0; i < s.len; i++) { const z = q.drum[i % q.drum.length]; if (z !== '-') add(i, { sp: 'drum', n: z, l: 1 }); }
+    this.song = s;
+  },
+  stille() {
+    if (!this.song) return; const { g, echo } = this.song, t = this.ctx.currentTime; this.song = null; this.wunsch = null;
+    g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value, t); g.gain.linearRampToValueAtTime(0, t + 0.06); echo.gain.cancelScheduledValues(t); echo.gain.setTargetAtTime(0, t, 0.05); setTimeout(() => { g.disconnect(); echo.disconnect(); }, 500);
+  },
+  takt() {   // wird jedes Bild aufgerufen und plant ein kleines Stück voraus
+    const s = this.song; if (!s || !this.ctx || this.ctx.state !== 'running') return;
+    const jetzt = this.ctx.currentTime; if (s.next < jetzt - 0.3) s.next = jetzt + 0.03;
+    while (s.next < jetzt + 0.18) {
+      if (s.i >= s.len) { if (s.q.einmal) { this.song = null; return; } s.i = 0; }
+      for (const e of s.plan.get(s.i) || []) this.note(e, s, s.next, e.l * s.dt);
+      s.i++; s.next += s.dt;
+    }
+  },
+  note(e, s, at, dur) {
+    const aus = s.st[e.sp];
+    if (e.sp === 'lead') {
+      if (s.q.lead2 === 'glas') { this.t({ f: hz(e.n), w: 'sine', at, dur: dur * 1.4, v: 0.26, a: 0.01, aus, vib: 0.004 }); this.t({ f: hz(e.n) * 3, w: 'sine', at, dur: dur * 0.5, v: 0.05, aus }); }
+      else if (s.q.lead2 === 'holz') { this.t({ f: hz(e.n), w: 'triangle', at, dur: Math.min(dur, 0.3), v: 0.4, aus }); this.t({ f: hz(e.n) * 4, w: 'sine', at, dur: 0.05, v: 0.1, aus }); this.t({ f: hz(e.n), d: 0.25, at, dur: dur * 0.9, v: 0.07, aus, vib: 0.006 }); }
+      else this.pwm(hz(e.n), at, dur * 0.96, 0.2, aus);
+    }
+    else if (e.sp === 'zwei') this.t({ f: hz(e.n), d: 0.25, at, dur: dur * 0.9, v: 0.13, aus, vib: 0.008 });
+    else if (e.sp === 'bass') this.t({ f: hz(e.n) * 2 ** ((e.o || 0) / 12), w: 'sawtooth', at, dur: dur * 0.92, v: 0.34, aus, cut: [900, 220] });
+    else if (e.sp === 'arp') { const m = e.n.slice(-1); this.t({ f: hz(e.n.slice(0, -1)), d: 0.125, at, dur: dur * 0.97, v: 0.1, aus, arp: m === 'm' ? [0, 3, 7, 12] : m === 'o' ? [0, 3, 6, 9] : [0, 4, 7, 12] }); }
+    else if (e.n === 'k') { this.t({ f: 160, f2: 38, w: 'triangle', at, dur: 0.13, v: 0.7, aus }); this.r({ f: 900, at, dur: 0.02, v: 0.25, aus }); }
+    else if (e.n === 's') { this.r({ f: 1900, q: 0.6, at, dur: 0.12, v: 0.42, aus }); this.t({ f: 220, f2: 110, w: 'triangle', at, dur: 0.07, v: 0.4, aus }); }
+    else if (e.n === 'a') { this.t({ f: 1864, f2: 1840, w: 'square', at, dur: 0.05, v: 0.05, aus }); this.t({ f: 2793, w: 'sine', at, dur: 0.24, v: 0.12, aus }); this.r({ f: 5200, q: 3, at, dur: 0.02, v: 0.3, aus }); }   // Hammer auf Stahl
+    else if (e.n === 'h') this.r({ f: 7000, typ: 'highpass', at, dur: 0.035, v: 0.13, aus });
+  },
+};
+
+// ── Klänge ──
+// Erkennungszeichen ist Bodos Dreiklang: drei Töne aufwärts, der letzte etwas zu mutig (F A C, dann D).
+const MUT = ['F5', 'A5', 'C6', 'D6'];
+const FX = {
+  lauf: (s) => s.r({ f: 500 + rnd(200), q: 1.4, dur: 0.03, v: 0.1 }),
+  grab: (s, t) => { s.r({ f: 900 + rnd(300), f2: 400, q: 0.9, dur: 0.07, v: 0.26 }); s.r({ f: 2100, q: 2, at: t + 0.04, dur: 0.03, v: 0.1 }); },
+  kristall: (s, t, n = 0) => { const f = hz('F5') * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16][n % 8] / 12); s.t({ f, w: 'triangle', dur: 0.09, v: 0.24 }); s.t({ f: f * 1.5, w: 'sine', at: t + 0.05, dur: 0.3, v: 0.2 }); s.t({ f: f * 4, w: 'sine', at: t + 0.05, dur: 0.14, v: 0.05 }); },
+  stemmt: (s) => s.t({ f: 118, f2: 142, w: 'sawtooth', dur: 0.09, v: 0.13, cut: [500, 700] }),
+  schub: (s) => { s.r({ f: 260, f2: 160, q: 1.2, dur: 0.16, v: 0.5 }); s.r({ f: 1300, q: 3, dur: 0.05, v: 0.12 }); },
+  wackelt: (s, t) => { for (const i of [0, 1, 2]) s.r({ f: 620 + i * 90, q: 5, at: t + i * 0.035, dur: 0.02, v: 0.3 }); },
+  plumps: (s, t, a) => { if (a === KRISTALL) { for (const i of [0, 1]) s.t({ f: 2100 - i * 420, w: 'sine', at: t + i * 0.04, dur: 0.12, v: 0.12 }); return; } s.t({ f: a === FASS ? 170 : 105, f2: a === FASS ? 90 : 42, w: 'triangle', dur: 0.16, v: 0.62 }); s.r({ f: 380, f2: 140, q: 0.7, dur: 0.12, v: 0.42 }); if (a === FASS) s.t({ f: 340, f2: 300, w: 'square', dur: 0.04, v: 0.06 }); },
+  balken: (s, t) => { s.t({ f: 330, f2: 260, w: 'triangle', dur: 0.05, v: 0.35 }); s.t({ f: 430, f2: 380, w: 'triangle', at: t + 0.07, dur: 0.06, v: 0.35 }); },
+  balkenauf: (s, t) => { s.t({ f: 380, f2: 520, w: 'triangle', dur: 0.07, v: 0.3 }); s.r({ f: 1500, q: 4, at: t + 0.05, dur: 0.02, v: 0.2 }); },
+  knarrt: (s, t) => { for (let i = 0; i < 6; i++) s.t({ f: 170 + i * 11, w: 'sawtooth', at: t + i * 0.04, dur: 0.028, v: 0.11, cut: [1000, 500] }); },
+  bricht: (s, t) => { s.r({ f: 1500, f2: 300, q: 0.9, dur: 0.14, v: 0.5 }); for (const i of [0, 1, 2]) s.t({ f: 420 - i * 90, w: 'triangle', at: t + i * 0.03, dur: 0.04, v: 0.26 }); },
+  pilz: (s, t) => { s.t({ f: 300, f2: 620, w: 'sine', dur: 0.06, v: 0.3 }); s.r({ f: 1200, q: 1, at: t + 0.06, dur: 0.04, v: 0.14 }); },
+  pilzrunde: (s, t) => { s.t({ f: hz('A5'), w: 'sine', dur: 0.12, v: 0.035 }); s.t({ f: hz('E6'), w: 'sine', at: t + 0.06, dur: 0.16, v: 0.03 }); },
+  mampf: (s, t) => { for (const i of [0, 1]) s.r({ f: 700, q: 1.2, at: t + i * 0.09, dur: 0.05, v: 0.16 }); },
+  pumpe: (s, t) => { s.t({ f: 240, f2: 130, w: 'square', dur: 0.09, v: 0.1 }); s.r({ f: 500, f2: 1600, q: 1.4, at: t + 0.08, dur: 0.2, v: 0.34 }); },
+  flut: (s, t) => { for (const i of [0, 1, 2]) s.t({ f: 500 + i * 160, f2: 900 + i * 200, w: 'sine', at: t + i * 0.11, dur: 0.07, v: 0.09 }); },
+  blubb: (s, t) => { for (const i of [0, 1]) s.t({ f: 260 + i * 90, f2: 620 + i * 90, w: 'sine', at: t + i * 0.06, dur: 0.05, v: 0.22 }); },
+  fiept: (s, t) => { for (const i of [0, 1, 2]) s.t({ f: 3300 + (i & 1) * 700, f2: 3900, w: 'sine', at: t + i * 0.045, dur: 0.035, v: 0.12 }); },
+  getroffen: (s, t, a) => { if (a === ASSEL) { s.t({ f: 520, f2: 180, w: 'square', dur: 0.12, v: 0.12 }); s.r({ f: 1600, q: 4, at: t + 0.1, dur: 0.04, v: 0.25 }); } else if (a === FLEDER) for (const i of [0, 1, 2, 3]) s.r({ f: 1200 + i * 300, q: 2, at: t + i * 0.05, dur: 0.03, v: 0.2 }); else { s.t({ f: 700, f2: 210, w: 'sine', dur: 0.3, v: 0.26 }); s.t({ f: hz('C6'), w: 'sine', at: t + 0.3, dur: 0.3, v: 0.14 }); } },
+  entrollt: (s, t) => { for (let i = 0; i < 5; i++) s.t({ f: 300 + i * 70, w: 'triangle', at: t + i * 0.025, dur: 0.02, v: 0.14 }); },
+  zu: (s) => { s.t({ f: 150, w: 'square', dur: 0.05, v: 0.1 }); s.r({ f: 400, q: 2, dur: 0.05, v: 0.3 }); },
+  offen: (s, t) => { s.r({ f: 300, f2: 900, q: 2, dur: 0.25, v: 0.25 }); MUT.slice(0, 3).forEach((n, i) => s.t({ f: hz(n), d: 0.25, at: t + 0.1 + i * 0.09, dur: 0.16, v: 0.17 })); },
+  raus: (s, t) => [...MUT, 'C6', 'F6'].forEach((n, i) => { s.t({ f: hz(n), d: 0.25, at: t + [0, 0.1, 0.2, 0.32, 0.46, 0.56][i], dur: i === 5 ? 0.5 : 0.1, v: 0.18, vib: 0.008 }); s.t({ f: hz(n) / 2, w: 'triangle', at: t + [0, 0.1, 0.2, 0.32, 0.46, 0.56][i], dur: i === 5 ? 0.5 : 0.1, v: 0.18 }); }),
+  tot: (s, t, a) => { if (a === 'stein') { s.t({ f: 90, f2: 36, w: 'triangle', dur: 0.25, v: 0.7 }); s.r({ f: 500, f2: 120, q: 0.6, dur: 0.2, v: 0.45 }); } if (a === 'luft') FX.blubb(s, t); ['D5', 'C#5', 'C5', 'A4'].forEach((n, i) => s.t({ f: hz(n), d: 0.5, at: t + 0.18 + i * 0.14, dur: i === 3 ? 0.5 : 0.12, v: 0.15, vib: 0.02 })); },
+  zurueck: (s, t) => { s.t({ f: 500, f2: 900, w: 'triangle', dur: 0.06, v: 0.16 }); s.r({ f: 2500, f2: 5000, q: 2, dur: 0.05, v: 0.08 }); },
+  lampe: (s) => s.t({ f: 880, w: 'sine', dur: 0.05, v: 0.12 }), klick: (s) => s.r({ f: 2600, q: 3, dur: 0.016, v: 0.35 }),
+  wahl: (s, t) => { s.t({ f: hz('F5'), d: 0.25, dur: 0.05, v: 0.15 }); s.t({ f: hz('C6'), d: 0.25, at: t + 0.05, dur: 0.09, v: 0.15 }); }, zahl: (s) => s.t({ f: hz('A5'), d: 0.125, dur: 0.025, v: 0.12 }),
+  stern: (s, t) => MUT.forEach((n, i) => s.t({ f: hz(n) * 2, w: 'triangle', at: t + i * 0.09, dur: 0.35, v: 0.14 })),
+  mal: (s, t, a) => { s.r({ f: a === '#' || a === 'O' ? 500 : 1100, q: 1.5, dur: 0.035, v: 0.2 }); },
+};
+
+// ─── Musik ───────────────────────────────────────────────────────────────────
+// Eigene Stücke in einem Mini-Trackerformat: NOTE:LÄNGE in Sechzehnteln, "-" ist Pause.
+// lead = Melodie, zwei = zweite Stimme, arp = Akkord im 50-Hz-Arpeggio (m Moll, M Dur, o vermindert),
+// wurzel = ein Grundton pro Takt, daraus macht figur den Bass (Vorgabe: Tuba, Grundton und Quinte).
+// drum: k Trommel, s Snare, h Becken, a Hammer auf Stahl. echo: wie sehr es hallt. lead2: anderes Melodieinstrument.
+const MUSIK = {
+  titel: { bpm: 108, v: 0.5, echo: 0.1,
+    lead: `C5:2 F5:2 A5:3 G5:1 F5:2 A5:2 C6:4 | A#5:3 A5:1 G5:2 E5:2 F5:6 -:2 | C5:2 F5:2 A5:3 G5:1 F5:2 D5:2 C5:4 | D5:2 G5:2 A#5:3 A5:1 G5:6 -:2 | A#5:4 A#5:2 D6:2 C6:4 A5:4 | G5:3 A5:1 A#5:2 G5:2 A5:4 F5:4 | D5:2 F5:2 A5:2 F5:2 G5:2 E5:2 C5:2 E5:2 | F5:10 -:6
+      | F5:3 F5:1 A5:2 C6:2 D6:6 C6:2 | A#5:3 A5:1 G5:2 A5:2 A#5:8 | E5:3 E5:1 G5:2 A#5:2 C6:6 A#5:2 | A5:3 G5:1 F5:2 G5:2 A5:8 | F5:3 F5:1 A5:2 C6:2 D6:4 F6:4 | E6:3 D6:1 C6:2 A#5:2 A5:4 D5:4 | G5:2 A5:2 A#5:2 G5:2 C5:2 E5:2 G5:2 E5:2 | F5:12 -:4`,
+    arp: `F4M:16 C4M:8 F4M:8 F4M:8 D4m:8 G3m:16 A#3M:8 F4M:8 C4M:8 F4M:8 D4m:8 C4M:8 F4M:16 F4M:8 A#3M:8 G3m:16 C4M:16 F4M:16 F4M:8 A#3M:8 C4M:8 D4m:8 G3m:8 C4M:8 F4M:16`,
+    wurzel: 'F1 C2 F1 G1 A#1 C2 D2 F1 F1 G1 C2 F1 A#1 C2 G1 F1', drum: 'k-h-s-h-k-hks-h-' },
+  wiese: { bpm: 112, v: 0.4, lead2: 'holz', echo: 0.08,
+    lead: `G5:2 E5:2 C5:2 E5:2 G5:3 A5:1 G5:4 | F5:2 D5:2 B4:2 D5:2 F5:3 G5:1 F5:4 | E5:2 G5:2 C6:4 B5:2 A5:2 G5:4 | A5:3 G5:1 F5:2 E5:2 D5:6 -:2 | G5:2 E5:2 C5:2 E5:2 A5:3 B5:1 C6:4 | B5:2 A5:2 G5:2 F5:2 E5:4 A5:4 | D5:2 E5:2 F5:2 A5:2 G5:2 F5:2 D5:2 B4:2 | C5:8 -:8
+      | C6:4 G5:4 A5:4 E5:4 | F5:3 G5:1 A5:2 F5:2 G5:8 | C6:4 D6:4 E6:4 C6:4 | B5:3 A5:1 G5:2 A5:2 B5:4 -:4 | A5:2 C6:2 A5:2 F5:2 G5:2 C6:2 G5:2 E5:2 | F5:2 A5:2 F5:2 D5:2 E5:4 C5:4 | D5:2 F5:2 A5:2 F5:2 D5:2 G5:2 F5:2 D5:2 | C5:12 -:4`,
+    arp: `C4M:16 G3M:16 C4M:16 F3M:8 G3M:8 C4M:8 A3m:8 G3M:8 A3m:8 D4m:8 G3M:8 C4M:16 C4M:8 A3m:8 F3M:8 C4M:8 C4M:8 A3m:8 G3M:16 F3M:8 C4M:8 D4m:8 C4M:8 D4m:8 G3M:8 C4M:16`,
+    wurzel: 'C2 G1 C2 F1 C2 G1 D2 C2 C2 F1 A1 G1 F1 D2 G1 C2', drum: 'k---h---k-h-h---' },
+  stollen: { bpm: 98, v: 0.42, echo: 0.25,
+    lead: `A4:3 C5:1 E5:4 D5:3 C5:1 B4:4 | C5:3 E5:1 A5:4 G5:8 | F5:3 E5:1 D5:4 E5:3 D5:1 C5:4 | B4:4 D5:4 E5:8 | A4:3 C5:1 E5:4 A5:3 B5:1 C6:4 | B5:3 A5:1 G5:4 A5:4 E5:4 | F5:4 D5:4 E5:4 G#4:4 | A4:12 -:4
+      | -:4 E5:2 A5:2 C6:4 A5:4 | -:4 D5:2 G5:2 B5:4 G5:4 | -:4 C5:2 F5:2 A5:4 F5:4 | E5:6 D5:2 B4:8 | -:4 E5:2 A5:2 C6:4 E6:4 | D6:4 B5:4 G5:4 B5:4 | A5:3 G5:1 F5:4 E5:4 B4:4 | A4:14 -:2`,
+    arp: `A3m:8 G3M:8 A3m:8 C4M:8 D4m:8 A3m:8 G3M:8 E3M:8 A3m:16 G3M:8 A3m:8 D4m:8 E3M:8 A3m:16 A3m:16 G3M:16 F3M:16 E3M:16 A3m:16 G3M:16 D4m:8 E3M:8 A3m:16`,
+    wurzel: 'A1 A1 D2 E1 A1 G1 D2 A1 A1 G1 F1 E1 A1 G1 D2 A1', drum: 'k---a---k--ka---' },
+  pilze: { bpm: 90, v: 0.42, lead2: 'glas', echo: 0.45, figur: [0, null, null, 7, null, null, 12, null],
+    lead: `E5:4 F#5:4 A#5:6 B5:2 | A5:4 F#5:4 E5:8 | D5:4 F#5:4 A5:6 C#6:2 | B5:12 -:4 | E5:4 F#5:4 A#5:4 C#6:4 | B5:6 A5:2 F#5:8 | G5:4 F#5:2 D5:2 E5:4 B4:4 | E5:12 -:4
+      | B5:2 -:2 B5:2 -:2 C#6:4 A#5:4 | A5:2 -:2 A5:2 -:2 B5:4 F#5:4 | G5:2 -:2 G5:2 -:2 A5:4 E5:4 | F#5:12 -:4 | B5:2 -:2 C#6:2 -:2 E6:8 | D6:4 C#6:4 A5:8 | G5:4 A5:4 F#5:4 D#5:4 | E5:14 -:2`,
+    arp: `E4M:16 D4M:16 D4M:16 E4M:16 E4M:8 F#3M:8 B3m:16 E3m:16 E4M:16 E4M:8 F#3M:8 D4M:8 B3m:8 E3m:8 A3M:8 B3M:16 E4M:16 A3M:16 E3m:8 B3M:8 E4M:16`,
+    wurzel: 'E1 D2 D2 E1 E1 B1 E1 E1 E1 D2 E1 B1 E1 A1 E1 E1', drum: '--------h-----h-' },
+  wasser: { bpm: 78, v: 0.46, lead2: 'glas', echo: 0.6, figur: [0, null, null, null, 7, null, null, null],
+    lead: `D5:6 A4:2 F5:8 | E5:6 D5:2 A4:8 | A#4:4 D5:4 G5:6 F5:2 | E5:12 -:4 | D5:6 A4:2 A5:8 | G5:4 F5:4 E5:4 C5:4 | A#4:4 D5:4 C#5:4 E5:4 | D5:16
+      | -:4 A5:4 D6:8 | C6:4 A5:4 G5:8 | -:4 G5:4 A#5:8 | A5:12 -:4 | F5:4 G5:4 A5:4 C6:4 | A#5:6 A5:2 G5:8 | E5:4 G5:4 F5:4 C#5:4 | D5:16`,
+    arp: `D4m:16 A3m:16 G3m:16 A3m:16 D4m:16 C4M:16 G3m:8 A3M:8 D4m:16 D4m:16 F3M:8 C4M:8 G3m:16 D4m:16 F3M:16 G3m:16 A3M:16 D4m:16`,
+    wurzel: 'D2 A1 G1 A1 D2 C2 G1 D2 D2 F1 G1 D2 F1 G1 A1 D2', drum: 'k---------h-----' },
+  crack: { bpm: 132, v: 0.5, echo: 0.12, figur: [0, 0, 12, 0, 0, 12, 7, 12],
+    lead: `-:32 | G4:1 A#4:1 D5:1 G5:1 F5:2 D5:2 A#5:4 A5:4 | G5:2 F5:2 D5:2 F5:2 G5:8 | D#5:3 G5:3 A#5:2 C6:3 A#5:3 G5:2 | A5:3 F#5:3 D5:2 A5:8 | G4:1 A#4:1 D5:1 G5:1 A#5:2 D6:2 C6:4 A#5:4 | A5:2 A#5:2 A5:2 F5:2 D5:8 | D#5:2 G5:2 A#5:2 G5:2 F5:2 A5:2 C6:2 A5:2 | G5:12 -:4`,
+    arp: 'G3m:16 D#4M:8 F4M:8 G3m:16 D#4M:8 G3m:8 D#4M:8 C4m:8 D4M:16 G3m:8 C4m:8 F4M:8 D4m:8 D#4M:8 F4M:8 G3m:16', wurzel: 'G1 D#2 G1 D#2 C2 D2 G1 F1 D#2 G1', drum: 'k-hks-h-k-hks-hk' },
+  abspann: { bpm: 68, v: 0.5, lead2: 'holz', echo: 0.35, figur: [0, null, null, null, 7, null, null, null],
+    lead: `C5:4 F5:4 A5:8 | G5:4 F5:4 D5:8 | A#4:4 D5:4 G5:6 F5:2 | E5:12 -:4 | C5:4 F5:4 A5:4 C6:4 | D6:6 C6:2 A5:8 | A#5:4 A5:4 G5:4 E5:4 | F5:16`,
+    arp: 'F4M:16 A#3M:16 G3m:16 C4M:16 F4M:16 A#3M:8 F4M:8 G3m:8 C4M:8 F4M:16', wurzel: 'F1 A#1 G1 C2 F1 A#1 C2 F1' },
+};
+const STUECK = ['wiese', 'stollen', 'pilze', 'wasser'];
+
+// ─── Spielkern ───────────────────────────────────────────────────────────────
+// Ein zellulärer Automat ohne Zufall, ohne Uhr und ohne Bild. Eine Welt ist ein Satz kleiner Felder,
+// schritt(w, eingabe) rechnet genau einen Takt weiter. Gleiche Eingaben ergeben immer dieselbe Welt.
+// Reihenfolge je Takt: A Bodo · B lose Dinge (unten nach oben, links nach rechts) · C Tiere (oben nach unten,
+// links nach rechts) · D Balken, Pilze, Wasser, Luft, Lampe. Die Regeln stehen ausführlich in docs/TECHNIK.md.
+const LEER = 0, ERDE = 1, FELS = 2, STEIN = 3, KRISTALL = 4, AUSGANG = 5, BALKEN = 6, FASS = 7, PUMPE = 8, PILZ = 9,
+  ASSEL = 10, SCHNECKE = 11, FLEDER = 12, OLM = 13, KUGEL = 14, BODO = 15;
+// Zeichen in Karten und Höhlentexten. Tiere mit Laufrichtung haben mehrere Zeichen.
+const ZEICHEN = { ' ': [LEER], '.': [ERDE], '#': [FELS], 'O': [STEIN], '*': [KRISTALL], 'X': [AUSGANG], 'H': [BALKEN], 'U': [FASS], 'P': [PUMPE], 'T': [PILZ],
+  '<': [ASSEL, 1], '>': [ASSEL, 2], '^': [ASSEL, 3], 'v': [ASSEL, 4], '(': [SCHNECKE, 1], ')': [SCHNECKE, 2], 'W': [FLEDER], 'S': [OLM], '@': [BODO] };
+const RUHT = 0, WACKELT = 1, FAELLT = 2, STEIGT = 3;                 // Zustand loser Dinge
+const LOSE = new Uint8Array(16), RUND = new Uint8Array(16), TIER = new Uint8Array(16);
+for (const t of [STEIN, KRISTALL, FASS, KUGEL]) LOSE[t] = RUND[t] = 1;
+for (const t of [ASSEL, SCHNECKE, FLEDER, OLM]) TIER[t] = 1;
+const REGEL = { balken: 14, pilz: 8, luft: 14, kugel: 30, tier: 2, schnecke: 4 };   // alles in Takten
+const PUNKTE = { kristall: 40, extra: 90, pilz: 5, assel: 60, fleder: 120, olm: 150 };
+
+// Eingabe je Takt: 0 warten, 1–4 gehen (links rechts hoch runter), 5–8 nur graben, 9–12 gehen und einen Balken zurücklassen
+const TASTEN = '.lrudLRUDabce';
+
+function neueWelt(h, opt = {}) {
+  const b = h.b, H = h.h, n = b * H, w = {
+    b, h: H, n, typ: new Uint8Array(n), z: new Uint8Array(n), u: new Uint8Array(n), m: new Uint8Array(n),
+    t: 0, p: 0, blick: 2, stemm: 0, ziel: h.ziel, zeit: opt.ohneUhr ? 0 : Math.round(h.zeit * (opt.zeitfaktor || 1)), balken: h.balken || 0,
+    pegel: h.wasser ? h.wasser[0] : H, pegel0: h.wasser ? h.wasser[0] : H, stand: h.wasser ? h.wasser[2] : H, anstieg: h.wasser ? h.wasser[1] : 0, flut: 0,
+    luft: REGEL.luft, laut: -1, kristalle: 0, punkte: 0, status: 'spiel', grund: '', pilze: false,
+    zahl: { schub: 0, gesetzt: 0, pilz: 0, tauch: 0, tier: 0, erde: 0, graben: 0, pumpe: 0, laerm: 0 }, ev: [],
+  };
+  for (let i = 0; i < n; i++) { const [t, z = 0] = ZEICHEN[h.karte[i]]; w.typ[i] = t; w.z[i] = z; if (t === BODO) w.p = i; if (t === PILZ) w.pilze = true; }
+  return w;
+}
+const kopie = (w) => ({ ...w, typ: w.typ.slice(), z: w.z.slice(), u: w.u.slice(), m: w.m.slice(), zahl: { ...w.zahl }, ev: [] });
+const nass = (w, i) => i >= w.pegel * w.b;                            // liegt dieses Feld unter dem Wasserspiegel?
+const wohin = (w, d) => (d === 1 ? -1 : d === 2 ? 1 : d === 3 ? -w.b : d === 4 ? w.b : 0);
+const GEGEN = [0, 2, 1, 4, 3];
+
+function schritt(w, e) {
+  if (w.status !== 'spiel') return w;
+  w.ev.length = 0; w.m.fill(0); w.t++;
+  bodoZieht(w, e);
+  if (w.status === 'spiel') { loses(w); if (w.status === 'spiel') tiere(w); if (w.status === 'spiel') uhren(w); }
+  return w;
+}
+const melde = (w, was, i, x) => w.ev.push([was, i, x]);
+function setz(w, i, t, z = 0, u = 0) { w.typ[i] = t; w.z[i] = z; w.u[i] = u; }
+function ruecke(w, i, j, z, d) { w.typ[j] = w.typ[i]; w.z[j] = z; w.u[j] = w.u[i]; w.m[j] = d; setz(w, i, LEER); }
+function ende(w, grund) { w.status = 'tot'; w.grund = grund; melde(w, 'tot', w.p, grund); }
+function nimm(w, i) { w.kristalle++; const extra = w.kristalle > w.ziel; w.punkte += extra ? PUNKTE.extra : PUNKTE.kristall; melde(w, 'kristall', i, extra); if (w.kristalle === w.ziel) melde(w, 'offen', i); }
+function laerm(w, i) { w.laut = i; w.zahl.laerm++; }
+
+// ── A. Bodo ──
+function bodoZieht(w, e) {
+  const d = e ? ((e - 1) & 3) + 1 : 0, art = e ? (e - 1) >> 2 : 0, i = w.p, alt = w.stemm; w.stemm = 0;
+  if (!d) return;
+  if (d < 3) w.blick = d;
+  const j = i + wohin(w, d), t = w.typ[j];
+  if (art === 1) {                                                     // nur graben, stehen bleiben
+    if (t === ERDE) { setz(w, j, LEER); w.zahl.graben++; w.zahl.erde++; melde(w, 'grab', j); }
+    else if (t === PILZ) { setz(w, j, LEER); w.zahl.pilz++; w.punkte += PUNKTE.pilz; melde(w, 'pilz', j); }
+    else if (t === KRISTALL) { setz(w, j, LEER); nimm(w, j); }
+    else if (t === BALKEN) { if (!w.u[j]) w.balken++; setz(w, j, LEER); melde(w, 'balkenauf', j); }
+    return;
+  }
+  if (t === ERDE) { w.zahl.erde++; melde(w, 'grab', j); }
+  else if (t === LEER) melde(w, 'lauf', j);
+  else if (t === KRISTALL) nimm(w, j);
+  else if (t === PILZ) { w.zahl.pilz++; w.punkte += PUNKTE.pilz; melde(w, 'pilz', j); }
+  else if (t === BALKEN) { if (!w.u[j]) w.balken++; melde(w, 'balkenauf', j); }
+  else if (t === AUSGANG) { if (w.kristalle < w.ziel) { melde(w, 'zu', j); return; } setz(w, i, LEER); w.p = j; w.m[j] = d; w.status = 'gewonnen'; melde(w, 'raus', j); return; }
+  else if (t === PUMPE) { if (w.pegel < w.h) { w.pegel++; w.flut = 0; w.zahl.pumpe++; melde(w, 'pumpe', j); } return; }
+  else if (LOSE[t]) {                                                  // schieben: ein Takt stemmen, ein Takt rücken
+    const k = j + wohin(w, d); if (d > 2 || w.z[j] >= FAELLT || w.typ[k] !== LEER) return;
+    if (alt !== d) { w.stemm = d; melde(w, 'stemmt', j); return; }
+    ruecke(w, j, k, RUHT, d); w.zahl.schub++; laerm(w, k); melde(w, 'schub', k);
+  }
+  else if (TIER[t] && t !== SCHNECKE) return ende(w, NAME_TIER[t]);
+  else return;
+  setz(w, j, BODO); w.m[j] = d; w.p = j; setz(w, i, LEER);
+  if (art === 2 && w.balken > 0) { setz(w, i, BALKEN); w.balken--; w.zahl.gesetzt++; melde(w, 'balken', i); }
+}
+const NAME_TIER = { [ASSEL]: 'assel', [FLEDER]: 'fleder', [OLM]: 'olm' };
+
+// ── B. Lose Dinge: Steine, Kristalle, Fässer, eingerollte Asseln ──
+function loses(w) {
+  const { b, typ, z, m } = w;
+  for (let y = w.h - 2; y > 0; y--) for (let i = y * b, bis = i + b; i < bis; i++) {
+    const t = typ[i]; if (!LOSE[t] || m[i]) continue;
+    const s = z[i], unter = i + b, tu = typ[unter];
+    if (t === KUGEL) { if (w.u[i] & 63) w.u[i]--; if (!(w.u[i] & 63) && s === RUHT) { setz(w, i, ASSEL, w.u[i] >> 6 ? 2 : 1); melde(w, 'entrollt', i); continue; } }
+    if (t === FASS && nass(w, i)) {                                    // Leichtes steigt, bis es oben schwimmt
+      const o = i - b, oo = o - b;
+      if (nass(w, o) && typ[o] === LEER) ruecke(w, i, o, STEIGT, 3);
+      else if (nass(w, o) && LOSE[typ[o]] && typ[o] !== FASS && z[o] < FAELLT && oo > 0 && typ[oo] === LEER) { ruecke(w, o, oo, RUHT, 3); ruecke(w, i, o, STEIGT, 3); }   // samt dem einen Ding, das darauf liegt
+      else z[i] = RUHT;
+      continue;
+    }
+    if (tu === LEER) { if (s === RUHT) { z[i] = WACKELT; melde(w, 'wackelt', i); } else ruecke(w, i, unter, FAELLT, 4); continue; }
+    if (s === FAELLT) {                                                // Aufprall
+      if (tu === BODO) { if (t !== KRISTALL) return ende(w, 'stein'); setz(w, i, LEER); nimm(w, i); continue; }
+      if (TIER[tu]) getroffen(w, unter, tu);
+      laerm(w, i); melde(w, 'plumps', i, t);
+    }
+    if (RUND[tu] && z[unter] < FAELLT) {                               // auf Rundem rollt es weg, links vor rechts
+      const d = typ[i - 1] === LEER && typ[unter - 1] === LEER ? 1 : typ[i + 1] === LEER && typ[unter + 1] === LEER ? 2 : 0;
+      if (d) { if (s === RUHT) { z[i] = WACKELT; melde(w, 'wackelt', i); } else ruecke(w, i, i + wohin(w, d), FAELLT, d); continue; }
+    }
+    z[i] = RUHT;
+  }
+}
+function getroffen(w, i, t) {
+  if (t === ASSEL) { setz(w, i, KUGEL, RUHT, REGEL.kugel | (w.z[i] === 2 || w.z[i] === 4 ? 64 : 0)); w.punkte += PUNKTE.assel; }
+  else if (t === FLEDER) { setz(w, i, LEER); w.punkte += PUNKTE.fleder; }
+  else if (t === OLM) { setz(w, i, KRISTALL); w.punkte += PUNKTE.olm; }
+  else return;                                                         // das Schneckenhaus hält alles aus
+  w.zahl.tier++; melde(w, 'getroffen', i, t);
+}
+
+// ── C. Höhlentiere ──
+function tiere(w) {
+  const { typ, z, m } = w, geht = w.t % REGEL.tier === 0, kriecht = w.t % REGEL.schnecke === 0;
+  for (let i = w.b; i < w.n - w.b; i++) {
+    const t = typ[i]; if (!TIER[t] || m[i]) continue;
+    if (t === ASSEL) {                                                 // geradeaus, am Hindernis kehrt
+      if (!geht) continue; const d = z[i], j = i + wohin(w, d);
+      if (typ[j] === BODO) return ende(w, 'assel'); if (typ[j] === LEER) ruecke(w, i, j, d, d); else z[i] = GEGEN[d];
+    } else if (t === SCHNECKE) {                                       // wie die Assel, nur langsam, harmlos und mit Appetit auf Pilze
+      if (!kriecht) continue; const d = z[i], j = i + wohin(w, d);
+      if (typ[j] === LEER || typ[j] === PILZ) { if (typ[j] === PILZ) melde(w, 'mampf', j); ruecke(w, i, j, d, d); } else z[i] = GEGEN[d];
+    } else if (t === FLEDER) {                                         // hängt, bis jemand genau darunter steht
+      const u = i + w.b;
+      if (z[i] === 0) { let k = u; while (typ[k] === LEER && !nass(w, k)) k += w.b; if (typ[k] === BODO) { z[i] = 1; melde(w, 'fiept', i); } }
+      else if (z[i] === 1) { if (typ[u] === BODO) return ende(w, 'fleder'); if (typ[u] === LEER && !nass(w, u)) ruecke(w, i, u, 1, 4); else z[i] = 2; }
+      else if (geht) { if (typ[i - w.b] === LEER) ruecke(w, i, i - w.b, 2, 3); else if (typ[i - w.b] === BODO) return ende(w, 'fleder'); else z[i] = 0; }
+    } else if (geht && w.laut >= 0) {                                  // blind, aber mit gutem Gehör: kriecht zum letzten Geräusch
+      const d = olmWeg(w, i); if (!d) continue; const j = i + wohin(w, d);
+      if (typ[j] === BODO) return ende(w, 'olm'); ruecke(w, i, j, 0, d);
+    }
+  }
+}
+// Kürzester Weg zu dem erreichbaren Feld, das dem Geräusch am nächsten liegt. Bei Gleichstand: links, rechts, hoch, runter.
+let OLM_VON = new Int16Array(0), OLM_Q = new Int16Array(0);
+function olmWeg(w, start) {
+  if (OLM_VON.length < w.n) { OLM_VON = new Int16Array(w.n); OLM_Q = new Int16Array(w.n); }
+  const b = w.b, lx = w.laut % b, ly = (w.laut / b) | 0, weit = (i) => Math.abs((i % b) - lx) + Math.abs(((i / b) | 0) - ly);
+  OLM_VON.fill(-1, 0, w.n); OLM_VON[start] = start; OLM_Q[0] = start; let best = start, bw = weit(start);
+  for (let a = 0, e = 1; a < e && bw; a++) { const i = OLM_Q[a]; for (let d = 1; d < 5; d++) { const j = i + wohin(w, d); if (OLM_VON[j] >= 0 || (w.typ[j] !== LEER && w.typ[j] !== BODO)) continue; OLM_VON[j] = i; OLM_Q[e++] = j; const q = weit(j); if (q < bw) { bw = q; best = j; } } }
+  if (best === start) return 0; while (OLM_VON[best] !== start) best = OLM_VON[best];
+  const q = best - start; return q === -1 ? 1 : q === 1 ? 2 : q < 0 ? 3 : 4;
+}
+
+// ── D. Balken, Pilze, Wasser, Luft, Lampe ──
+function uhren(w) {
+  const { typ, u, b } = w;
+  for (let i = b; i < w.n - b; i++) if (typ[i] === BALKEN) {
+    if (u[i]) { if (--u[i] === 0) { setz(w, i, LEER); melde(w, 'bricht', i); } else if (u[i] === 5) melde(w, 'knarrt', i); }
+    else if (LOSE[typ[i - b]] && w.z[i - b] === RUHT) { u[i] = REGEL.balken; melde(w, 'knarrt', i); }
+  }
+  if (w.pilze && w.t % REGEL.pilz === 0) pilzRunde(w);
+  if (w.anstieg && w.pegel > w.stand && ++w.flut >= w.anstieg) { w.flut = 0; w.pegel--; melde(w, 'flut', w.pegel * b); }
+  if (nass(w, w.p)) { w.zahl.tauch++; if (--w.luft < 0) return ende(w, 'luft'); if (w.luft < 5) melde(w, 'blubb', w.p); } else w.luft = REGEL.luft;
+  if (w.zeit && w.t >= w.zeit) ende(w, 'lampe');
+}
+// Drei Nachbarn: ein neuer Pilz. Zwei oder drei: er bleibt. Sonst vergeht er. (John Conway, 1970)
+function pilzRunde(w) {
+  const { typ, b } = w, neu = [], weg = [];
+  for (let i = b + 1; i < w.n - b - 1; i++) {
+    const t = typ[i]; if (t !== PILZ && t !== LEER) continue;
+    let k = 0; for (const o of [-b - 1, -b, -b + 1, -1, 1, b - 1, b, b + 1]) if (typ[i + o] === PILZ) k++;
+    if (t === PILZ ? k < 2 || k > 3 || nass(w, i) : k === 3 && !nass(w, i)) (t === PILZ ? weg : neu).push(i);
+  }
+  for (const i of weg) setz(w, i, LEER); for (const i of neu) setz(w, i, PILZ);
+  if (weg.length + neu.length) { melde(w, 'pilzrunde', neu[0] ?? weg[0]); } w.pilzneu = neu; w.pilzweg = weg;
+}
+
+// Eingabefolgen als Text: Zahl vor Zeichen heißt „so oft“. '3l2.R' = lll..R
+const packen = (a) => { let s = ''; for (let i = 0; i < a.length;) { let k = i; while (k < a.length && a[k] === a[i]) k++; s += (k - i > 1 ? k - i : '') + TASTEN[a[i]]; i = k; } return s; };
+const auspacken = (s) => { const a = []; for (const q of s.matchAll(/(\d*)([.lrudLRUDabce])/g)) for (let k = q[1] ? +q[1] : 1; k > 0; k--) a.push(TASTEN.indexOf(q[2])); return a; };
+// Spielt eine Eingabefolge ab und liefert die Welt am Ende
+function abspielen(h, folge, opt) { const w = neueWelt(h, opt); for (const e of typeof folge === 'string' ? auspacken(folge) : folge) { if (w.status !== 'spiel') break; schritt(w, e); } return w; }
+
+// ─── Höhlen als Text ─────────────────────────────────────────────────────────
+// Eine Höhle ist { name, gegend, b, h, karte, ziel, zeit, balken, wasser, loesung }.
+// Als Text passt sie in eine Nachricht: MAULHELD1;Name;Gegend;24x15;Ziel;Zeit;Balken;Wasser;Karte;Lösung;Prüfsumme
+// Nur Buchstaben und Ziffern, damit kein Mailprogramm etwas daran „verschönert“.
+const CODE = { ' ': 'l', '.': 'e', '#': 'f', 'O': 's', '*': 'k', 'X': 'x', 'H': 'h', 'U': 'u', 'P': 'p', 'T': 't', '<': 'a', '>': 'b', '^': 'c', 'v': 'd', '(': 'm', ')': 'n', 'W': 'w', 'S': 'o', '@': 'y' };
+const EDOC = Object.fromEntries(Object.entries(CODE).map(([a, b]) => [b, a]));
+const GRENZE = { bMin: 10, bMax: 40, hMin: 8, hMax: 24, name: 22, text: 16000, schritte: 9999, zeitMin: 40, zeitMax: 4000, balken: 9, takt: 99 };
+const NAME_OK = /^[A-Za-zÄÖÜäöüß0-9 !?.,'\-]{1,22}$/;
+const pruefsumme = (s) => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(36).padStart(7, '0'); };
+const zaehle = (karte, z) => { let n = 0; for (const c of karte) if (c === z) n++; return n; };
+
+function alsText(h) {
+  let k = ''; for (let i = 0; i < h.karte.length;) { let j = i; while (j < h.karte.length && h.karte[j] === h.karte[i]) j++; k += (j - i > 1 ? j - i : '') + CODE[h.karte[i]]; i = j; }
+  const s = ['MAULHELD1', h.name, h.gegend, h.b + 'x' + h.h, h.ziel, h.zeit, h.balken || 0, h.wasser ? h.wasser.join('-') : 0, k, (h.loesung || '').replace(/\./g, 'w') || 0].join(';');
+  return s + ';' + pruefsumme(s);
+}
+// Liest fremden Text. Nichts davon wird geglaubt: Es kommt entweder eine gültige Höhle zurück oder ein Satz, was nicht stimmt.
+function ausText(roh) {
+  const nein = (fehler) => ({ fehler });
+  if (typeof roh !== 'string') return nein('Das ist kein Text.');
+  if (roh.length > GRENZE.text) return nein('Der Text ist viel zu lang.');
+  const s = roh.replace(/[\r\n\t]+/g, '').trim(), a = s.indexOf('MAULHELD1;');
+  if (a < 0) return nein('Der Anfang fehlt. Ein Höhlentext beginnt mit MAULHELD1.');
+  const q = s.slice(a).split(';'); if (q.length < 11) return nein('Der Text ist unvollständig. Bitte ganz kopieren.');
+  const [, name, gegend, masse, ziel, zeit, balken, wasser, karte, loesung] = q, summe = q[10].slice(0, 7);
+  if (!/^[0-9a-z]{7}$/.test(summe) || pruefsumme(q.slice(0, 10).join(';')) !== summe) return nein('Der Text ist beschädigt. Bitte noch einmal kopieren.');
+  if (!NAME_OK.test(name) || !name.trim()) return nein('Der Name enthält Zeichen, die nicht gehen.');
+  const zahl = (t, min, max) => (/^\d{1,4}$/.test(t) && +t >= min && +t <= max ? +t : null);
+  const m = /^(\d{1,2})x(\d{1,2})$/.exec(masse), b = m && zahl(m[1], GRENZE.bMin, GRENZE.bMax), h = m && zahl(m[2], GRENZE.hMin, GRENZE.hMax);
+  if (!b || !h) return nein('Die Größe stimmt nicht.');
+  const H = { name: name.trim(), gegend: zahl(gegend, 0, 3), b, h, ziel: zahl(ziel, 1, 999), zeit: zahl(zeit, GRENZE.zeitMin, GRENZE.zeitMax), balken: zahl(balken, 0, GRENZE.balken), wasser: null, karte: '', loesung: '' };
+  if (H.gegend === null || H.ziel === null || H.zeit === null || H.balken === null) return nein('Eine der Zahlen stimmt nicht.');
+  if (wasser !== '0') { const v = /^(\d{1,2})-(\d{1,2})-(\d{1,2})$/.exec(wasser); if (!v) return nein('Das Grundwasser stimmt nicht.'); H.wasser = [+v[1], +v[2], +v[3]]; }
+  if (!/^(\d{0,3}[a-z])+$/.test(karte)) return nein('Die Karte enthält unbekannte Zeichen.');
+  let k = ''; for (const [, n, z] of karte.matchAll(/(\d*)([a-z])/g)) { const c = EDOC[z], mal = n === '' ? 1 : +n; if (!c || !mal || k.length + mal > b * h) return nein('Die Karte passt nicht zur Größe.'); k += c.repeat(mal); }
+  if (k.length !== b * h) return nein('Die Karte passt nicht zur Größe.'); H.karte = k;
+  if (loesung !== '0') { if (!/^(\d{0,4}[wlrudLRUDabce])+$/.test(loesung)) return nein('Die mitgeschickte Lösung ist beschädigt.'); let n = 0; for (const [, z] of loesung.matchAll(/(\d*)[A-Za-z]/g)) n += z === '' ? 1 : +z; if (n > GRENZE.schritte) return nein('Die mitgeschickte Lösung ist zu lang.'); H.loesung = loesung.replace(/w/g, '.'); }
+  const p = pruefe(H); if (p.fehler.length) return nein(p.fehler[0]);
+  if (H.loesung && !loest(H, H.loesung)) H.loesung = '';                // Behauptungen zählen nicht, nur Nachspielen
+  return { hoehle: H, hinweise: p.hinweise };
+}
+const loest = (h, l) => !!l && abspielen(h, l, { zeitfaktor: 2 }).status === 'gewonnen';
+
+// Offensichtliche Baufehler. fehler: So kann man sie nicht spielen. hinweise: Das ist vielleicht Absicht.
+function pruefe(h) {
+  const fehler = [], hinweise = [], { b, karte } = h, H = h.h;
+  if (karte.length !== b * H) return { fehler: ['Die Karte passt nicht zur Größe.'], hinweise };
+  for (const c of karte) if (!ZEICHEN[c]) return { fehler: ['Die Karte enthält unbekannte Zeichen.'], hinweise };
+  if (!NAME_OK.test(h.name || '')) fehler.push('Die Höhle braucht einen Namen.');
+  const bodos = zaehle(karte, '@'), aus = zaehle(karte, 'X'), kr = zaehle(karte, '*'), olme = zaehle(karte, 'S');
+  if (!bodos) fehler.push('Bodo fehlt. Setz ihn irgendwo hin.'); if (bodos > 1) fehler.push('Bodo gibt es nur einmal.');
+  if (!aus) fehler.push('Es gibt keinen Ausgang.');
+  if (!(kr + olme)) fehler.push('Es gibt keinen einzigen Kristall.'); else if (h.ziel > kr + olme) fehler.push(`Zu wenige Kristalle: ${h.ziel} verlangt, ${kr + olme} da.`); else if (h.ziel > kr) hinweise.push('Das Ziel geht nur auf, wenn ein Olm seinen Kristall hergibt.');
+  for (let i = 0; i < karte.length; i++) { const x = i % b, y = (i / b) | 0; if ((!x || !y || x === b - 1 || y === H - 1) && karte[i] !== '#' && karte[i] !== 'X') { fehler.push('Der Rand muss aus Fels sein.'); break; } }
+  if (h.wasser) { const [s, t, m] = h.wasser; if (!(s >= 2 && s <= H && m >= 2 && m <= s && t >= 0 && t <= GRENZE.takt)) fehler.push('Das Grundwasser stimmt nicht.'); }
+  if (fehler.length) return { fehler, hinweise };
+  const start = karte.indexOf('@'), da = new Uint8Array(karte.length), Q = [start]; da[start] = 1;
+  while (Q.length) { const i = Q.pop(); for (const d of [-1, 1, -b, b]) { const j = i + d; if (j < 0 || j >= karte.length || da[j] || karte[j] === '#' || karte[j] === 'P') continue; da[j] = 1; if (karte[j] !== 'X') Q.push(j); } }
+  let nah = 0, tuer = false; for (let i = 0; i < karte.length; i++) if (da[i]) { if (karte[i] === '*' || karte[i] === 'S') nah++; if (karte[i] === 'X') tuer = true; }
+  if (!tuer) fehler.push('Der Ausgang ist eingemauert.'); if (nah < h.ziel) fehler.push(`Nur ${nah} Kristalle sind erreichbar, ${h.ziel} werden verlangt.`);
+  if (karte[start - b] === 'O') hinweise.push('Bodo beginnt mit einem Stein auf dem Helm.');
+  if (h.wasser && start >= h.wasser[0] * b) hinweise.push('Bodo beginnt unter Wasser.');
+  return { fehler, hinweise };
+}
+
+// ─── Die 24 Höhlen ───────────────────────────────────────────────────────────
+// Zeichen: # Fels · . Erde · O Stein · * Kristall · X Ausgang · @ Bodo · H Balken · U Fass · P Pumpe · T Pilz
+// < > ^ v Assel mit Laufrichtung · ( ) Schnecke · W Fledermaus · S Olm · Leerzeichen: freier Gang
+// wasser: [Zeile zu Beginn, Takte je Zeile, höchste Zeile]. par: Schritte für „flink“. kunst: das Kunststück.
+const GEGENDEN = [
+  { name: 'Obstwiese', text: 'Gleich unter dem Gras. Wurzeln, Steine, frische Luft.' },
+  { name: 'Alter Stollen', text: 'Hier hat mal jemand abgestützt. Das ist lange her.' },
+  { name: 'Pilzgarten', text: 'Es wächst. Nach Regeln, sagen die Pilze.' },
+  { name: 'Tiefes Wasser', text: 'Es steigt. Und irgendwer hört zu.' },
+];
+// Kunststücke: Wert aus w.zahl, höchstens (max) oder mindestens (min) so viele
+const KUNST = {
+  erde: (k) => `Grab höchstens ${k.max} Felder Erde weg`,
+  schub: (k) => (k.max ? `Schieb höchstens ${k.max} Mal` : 'Schieb keinen einzigen Stein'),
+  laerm: (k) => (k.max ? `Mach höchstens ${k.max} Mal Lärm` : 'Mach überhaupt keinen Lärm'),
+  gesetzt: (k) => (k.min ? `Setz mindestens ${k.min} Balken` : k.max ? `Setz höchstens ${k.max} Balken` : 'Setz keinen Balken'),
+  tier: (k) => (k.min > 1 ? `Triff ${k.min} Höhlentiere mit Steinen` : k.min ? 'Triff ein Höhlentier mit einem Stein' : 'Lass alle Tiere in Ruhe'),
+  pilz: (k) => (k.max ? `Iss höchstens ${k.max} Pilze` : 'Iss keinen Pilz'),
+  tauch: (k) => (k.max ? `Bleib höchstens ${k.max} Takte unter Wasser` : 'Bleib trocken'),
+  pumpe: (k) => (k.max ? `Pump höchstens ${k.max} Mal` : 'Pump kein einziges Mal'),
+};
+const kunstOk = (k, w) => !!k && (k.max === undefined || w.zahl[k.was] <= k.max) && (k.min === undefined || w.zahl[k.was] >= k.min);
+
+const HOEHLEN = [
+  // ── Obstwiese ──
+  { name: 'Der erste Spatenstich', ziel: 5, zeit: 710, par: 44, kunst: { was: 'erde', max: 32 }, tipp: 'Lauf durch die Erde und sammle Kristalle. Dann öffnet sich der Ausgang.', karte: `
+########################
+#@.....................#
+#......*.......O.......#
+#.............. .......#
+#...O......*......*....#
+#..... .O..............#
+#......................#
+#..*........O.....*....#
+#...........*..........#
+#....O............O....#
+#..........O...........#
+#..*.............*.....#
+#........*.............#
+#.....................X#
+########################` },
+  { name: 'Steinreich', ziel: 10, zeit: 800, par: 68, kunst: { was: 'laerm', max: 11 }, tipp: 'Ein Stein wackelt erst, dann fällt er. Einen Takt hast du also immer.', karte: `
+########################
+#@.....O.O.O.......*...#
+#......O O O....#####..#
+#..*...*.*.*....#...#..#
+#......##.##....#.*.#..#
+#..O............##.##..#
+#.OO......O............#
+#.*.*....OOO.....O.....#
+#.......O*.*O....O..*..#
+#......O.....O...*.....#
+#..##..............##..#
+#..#*.....O.O.....*.#..#
+#..####...*.*...#####..#
+#.....................X#
+########################` },
+  { name: 'Über Kopf', ziel: 7, zeit: 880, par: 91, kunst: { was: 'laerm', max: 8 }, tipp: 'Was ruht, trägt Bodos Helm. Nur was schon fällt, tut weh.', karte: `
+########################
+#@..O...O....O...O....*#
+#.#...#...##...#...#...#
+#.#.O.#.O.##.O.#.O.#.#.#
+#.#.O.#.O.##.O.#.O.#.#.#
+#.#.*.#.*.##.*.#.*.#.#*#
+#.#...#...##...#...#.#.#
+#.#.#.#.#.##.#.#.#.#.#.#
+#...#...#....#...#.....#
+###.######.######.######
+#......O.......O.......#
+#.*.......*......O..*..#
+#....O.......O.......O.#
+#..*.....O......*.....X#
+########################` },
+  { name: 'Rück mal ein Stück', ziel: 8, zeit: 770, par: 95, kunst: { was: 'erde', max: 54 }, tipp: 'Steine lassen sich zur Seite schieben: erst stemmen, dann rückt er.', karte: `
+########################
+#@.. O  .#.*.#.  O ..*.#
+#.#.####.#.#.#.####.#..#
+#.#.*..#...#...#..*.#..#
+#.#.##.###.#####.##.#..#
+#.......   O  .........#
+###.####.#####.####.####
+#*.. O  .#*.*#.  O ...*#
+#..#####.#...#.#####...#
+#..#..*..O   O..*..#...#
+#..#.##.#######.##.#...#
+#..O.....  .  .....O...#
+#.####.##.....##.####..#
+#........*.. ........ X#
+########################` },
+  { name: 'Kullerberg', ziel: 9, zeit: 750, par: 58, kunst: { was: 'laerm', max: 6 }, tipp: 'Auf Rundem rollt alles weg: erst nach links, sonst nach rechts.', karte: `
+########################
+#@.........*...........#
+#.........OOO..........#
+#........OO*OO.........#
+#.......OO...OO........#
+#......OO.*.*.OO.......#
+#.....OO.......OO......#
+#....OO..*.*.*..OO.....#
+#...OO...........OO....#
+#..OO.*..#####..*.OO...#
+#.......##   ##........#
+#.*....## *.* ##....*..#
+#......#.......#.......#
+#..........O..........X#
+########################` },
+  { name: 'Der Wurzelkeller', ziel: 14, zeit: 1070, par: 122, kunst: { was: 'erde', max: 78 }, tipp: 'Mit gedrückter Grabtaste gräbt Bodo, ohne einen Schritt zu tun.', karte: `
+################################
+#@........#...........O........#
+#..O......#..*....O......*.....#
+#....*....#.......O............#
+#.........##.....###....#####..#
+###..##....##...#*..#...#.*.#..#
+#.....#.O...........#...#...#..#
+#..*..#.O.....O..O..#...##.##..#
+#.....#.*....OO..O......O......#
+#.O.......#..*...*...O..O...*..#
+#.OO..#####..........O.........#
+#.*O..#   #...########.....#####
+#.....# * #...#......#.O...#...#
+#..O..##.##...#.*..*.#.O.....*.#
+#..O..........#..##..#.*...#...#
+#..*....O.O......##........#####
+#.......O.O...#......#.........#
+#####...*.*...########...O..O..#
+#....................O...*..*.X#
+################################` },
+  // ── Alter Stollen ──
+  { name: 'Holz hält', ziel: 9, zeit: 810, par: 60, kunst: { was: 'gesetzt', min: 2 }, tipp: 'Balkentaste drücken und weitergehen: Der Balken bleibt, wo Bodo stand.', karte: `
+########################
+#@...H.................#
+#......................#
+#.####.O.O.O.O.O.####..#
+#.#  #.*.*.*.*.*.#  #..#
+#.#* #.#########.# *#..#
+#.##.#.....H.....#.##..#
+#......................#
+#..OOOO..######..OOOO..#
+#..*..*..#....#..*..*..#
+#..####..#.*H.#..####..#
+#........##..##........#
+#...O..............O...#
+#...*..... .. .....*..X#
+########################` },
+  { name: 'Vierzehn Takte', ziel: 7, zeit: 1140, par: 63, kunst: { was: 'gesetzt', min: 2 }, tipp: 'Liegt etwas auf dem Balken, hält er noch vierzehn Takte.', karte: `
+########################
+#@.HHH.................#
+#.....#O#....#O#....#O##
+#.......#......#......##
+#.#####.######.######.##
+#.#*.*..##*.*..##*.*..##
+#.######################
+#....O......O......O...#
+#..*...O*......*O...*..#
+#...####....H...####...#
+#.O.#*.......O....*#.O.#
+#.*.#..#########...#.*.#
+#...##...........###...#
+#........O.O.....O....X#
+########################` },
+  { name: 'Gegenverkehr', ziel: 6, zeit: 740, par: 60, kunst: { was: 'tier', min: 1 }, tipp: 'Asseln laufen geradeaus und kehren am Hindernis um. Nicht berühren!', karte: `
+########################
+#@.......#.............#
+#........#....*........#
+#.##########.########..#
+#. >               . ..#
+#.########.#########.#.#
+#.*......*.........*.#.#
+#.#########.######.###.#
+#..                < ..#
+#.#####.########.#####.#
+#.*...O.....*....O...*.#
+#.######.#####.#######.#
+#.  >                ..#
+#........*....O...*...X#
+########################` },
+  { name: 'Kugelrund', ziel: 7, zeit: 750, par: 71, kunst: { was: 'tier', min: 2 }, tipp: 'Trifft ein Stein eine Assel, rollt sie sich ein. Dann ist sie ein Stein.', karte: `
+########################
+#@...*....O.....O....*.#
+#..O......O.....O......#
+#.###.###.###.###.###..#
+#.#   # #  *#   #  *#..#
+#.#  v# #^  #v  #^  #..#
+#.#   # #   #   #   #..#
+#.#*  ..  . ..  ..  #..#
+#.###.###.###.###.###..#
+#...O.........O........#
+#.*....<          .*...#
+#.####.######.####.##..#
+#.*..O...*.....O..*....#
+#......O......O.......X#
+########################` },
+  { name: 'Das Gewölbe', ziel: 9, zeit: 730, par: 63, kunst: { was: 'laerm', max: 12 }, tipp: 'Ein Balken kann wieder eingesammelt werden, solange er nicht geknackt hat.', karte: `
+########################
+#@.....................#
+#..OO.O..OO.O..OO.O.O..#
+#..*..*..*..*..*..*.*..#
+#..#..#..#..#..#..#.#..#
+#......................#
+#...H......##......H...#
+#.#####....##....#####.#
+#.#   O..........O   #.#
+#.#.*.#..OOOOOO..#.*.#.#
+#.#...#..*.**.*..#...#.#
+#.###.#..######..#.###.#
+#........       .......#
+#...>             ....X#
+########################` },
+  { name: 'Schicht im Schacht', ziel: 15, zeit: 1200, par: 138, kunst: { was: 'tier', min: 1 }, tipp: 'Zwei Asseln, drei Balken, ein Schacht. Schau nicht runter.', karte: `
+################################
+#@..H.........#O#..............#
+#.............#..... O .....*..#
+#..######.###.##.####.####.##..#
+#..#....O...#....#  >     #....#
+#..#.*..O.*.#..O.#.......*#..O.#
+#..#....*...#..O.####.#####..O.#
+#..######.###..*......#......*.#
+#........................O.....#
+#.O.O.O.O.O.####.####.####..O..#
+#.*.*.*.*.*.#..O.O...#..H#.....#
+#.#########.#..O.O...#...#..#..#
+#.....H.....#*.*.*..*#.*.#..#..#
+#.####.####.####.#####.###..#..#
+#.#  ^ #  #.....  .....  .<....#
+#.#  . # *#.##########.######..#
+#.#*   #  #.#   O    #...O..#..#
+#.####.##.#.#  *.*   ..*.O..#..#
+#...........#........#...*.. .X#
+################################` },
+  // ── Pilzgarten ──
+  { name: 'Drei sind einer mehr', ziel: 7, zeit: 720, par: 81, kunst: { was: 'pilz', max: 0 }, tipp: 'Drei Pilze um ein leeres Feld: Da wächst einer. Bodo mag Pilze.', karte: `
+########################
+#@.....................#
+#..*...#######....*....#
+#......#     #.........#
+#..O...#     #...O.....#
+#..O... TTT   ...O..*..#
+#......#     #.........#
+#..*...#  *  #....O....#
+#....#####.#####.......#
+#.#####   .   #####.O..#
+#.#   # . * . #   #.O..#
+#.#TTT    .   TTT #.*..#
+#.#*  # ..... #  *#....#
+#.##.####.#####.###...X#
+########################` },
+  { name: 'Der Vierer', ziel: 9, zeit: 740, par: 59, kunst: { was: 'pilz', max: 2 }, tipp: 'Vier im Quadrat halten ewig. Fehlt einer, wächst er nach.', karte: `
+########################
+#@.....................#
+#...OO........OO.......#
+#...TT..*.....TT...*...#
+#...TT........TT.......#
+#...**...OO...**.......#
+#.######.TT.######.###.#
+#........TT............#
+#..OO....**....OO..OO..#
+#..TT..######..TT..TT..#
+#..TT..........TT..TT..#
+#..*....O..O...*....*..#
+#.####..*..*..#######..#
+#.....................X#
+########################` },
+  { name: 'Eile mit Weile', ziel: 7, zeit: 720, par: 73, kunst: { was: 'laerm', max: 3 }, tipp: 'Schnecken tun nichts. Sie fressen nur alles weg, was gerade hielt.', karte: `
+########################
+#@.....................#
+#..*....O..O..O....*...#
+#.####..........####...#
+#.#  )  TT   TT    #...#
+#.#     TT   TT    #.O.#
+#.####.#########.###.O.#
+#..*...O..*..O...*...*.#
+#......O.....O.........#
+#.########.#########...#
+#.#    TTT     (  #....#
+#.#   .......     #.O..#
+#.##.###*##*###.###.O..#
+#..........O........*.X#
+########################` },
+  { name: 'Kopfüber', ziel: 9, zeit: 770, par: 49, kunst: { was: 'tier', max: 0 }, tipp: 'Fledermäuse schlafen, bis jemand genau unter ihnen steht.', karte: `
+########################
+#@.......O...O...O.....#
+#..*.####W###W###W##...#
+#....#             #.*.#
+#.O..#             #...#
+#.O..#             #.O.#
+#.*...             ..O.#
+#....# *  *  *  *  #.*.#
+#....####.####.#####...#
+#..O.....O....O........#
+#..O.###W###W####..*...#
+#..*.#          #......#
+#....           .....O.#
+#....#*   *   * #....*X#
+########################` },
+  { name: 'Der Wanderpilz', ziel: 7, zeit: 710, par: 61, kunst: { was: 'laerm', max: 0 }, tipp: 'Fünf Pilze können zusammen verreisen. Warum, weiß keiner von ihnen.', karte: `
+########################
+#@.....................#
+#.##################.*.#
+#.#  T             #.O.#
+#.#   T            #.O.#
+#.# TTT            #.*.#
+#..                ....#
+#.#                #...#
+#.#                #.O.#
+#*#                #.*.#
+#..                ....#
+#.#   *    *    *  #...#
+#.#######.####.#####...#
+#.*...O......O....*...X#
+########################` },
+  { name: 'Lebensregeln', ziel: 13, zeit: 970, par: 90, kunst: { was: 'pilz', max: 0 }, tipp: 'Zwei oder drei Nachbarn: gemütlich. Weniger ist einsam, mehr ist eng.', karte: `
+################################
+#@.....O......................*#
+#..*...O...##########...O......#
+#......*...#        #...O...*..#
+#.####.....#        #...*......#
+#.#TT#...       TTT    .....####
+#.#TT#..#..#        #...###.#..#
+#.#**#..#..#  *  *  #...# W #*.#
+#.#..#..#..####.#####...#   #..#
+#.......#...............#   ...#
+#..O....#####.#######...# * #..#
+#..O..........#     #...#####..#
+#..*...OO.....# T T #....O.....#
+#......TT.....# TT     ..O..O..#
+#.###..TT..#..#  *  #....*..O..#
+#.# #..**..#..###.###....... ..#
+#.# ####.###....)        ..*...#
+#.#*   . TTT ....######.......O#
+#.####...   ..O..*....*...O..*X#
+################################` },
+  // ── Tiefes Wasser ──
+  { name: 'Nasse Füße', ziel: 9, zeit: 870, par: 68, wasser: [13, 18, 4], kunst: { was: 'tauch', max: 10 }, tipp: 'Das Wasser steigt. Unter Wasser reicht die Luft für vierzehn Takte.', karte: `
+########################
+#@....................X#
+#.....................##
+#....O.....O......O....#
+#....O.....O......O....#
+#..*.......*...........#
+#.####.########.#####..#
+#......O.....*....O..*.#
+#..*...O..........O....#
+#......*....O.....*....#
+#.#####.####O######.##.#
+#.*.......O.*.....O....#
+#....O.............*.*.#
+#.*.....*......*.......#
+########################` },
+  { name: 'Obenauf', ziel: 11, zeit: 900, par: 105, wasser: [13, 16, 5], kunst: { was: 'laerm', max: 2 }, tipp: 'Fässer schwimmen und heben an, was auf ihnen liegt.', karte: `
+########################
+#@....................X#
+#...O.......O......O...#
+#..*......*......*.....#
+#.#### #### #### #####.#
+#.#### #### #### #####.#
+#.#..#*#..#*#..#*#...#.#
+#.#.*#U#*.#U#.*#U#.*.#.#
+#.#..###..###..###...#.#
+#......................#
+#...O......O.......O...#
+#..*.....*.....*....*..#
+#......O......O........#
+#.*.........*......*...#
+########################` },
+  { name: 'Pumpenheim', ziel: 11, zeit: 1080, par: 101, wasser: [13, 13, 3], kunst: { was: 'pumpe', max: 0 }, tipp: 'Lauf gegen die Pumpe: Jeder Zug senkt das Wasser um eine Zeile.', karte: `
+########################
+#@...*.......O.......*X#
+#.....O......O.........#
+#..#####..P..#####..O..#
+#..#...#.....#...#..O..#
+#..#.*.#..*..#.*.#..*..#
+#..##.##.....##.##.....#
+#.........O............#
+#P#####.###.###.#####P.#
+#.#..*.O..*.O..*....#..#
+#.#.....O.....O...*.#..#
+#.####.#####.####.###..#
+#..*.....*.....*.....*.#
+#....O......O......O...#
+########################` },
+  { name: 'Psst', ziel: 7, zeit: 860, par: 79, kunst: { was: 'laerm', max: 0 }, tipp: 'Der Olm sieht nichts, hört aber alles: Er kriecht zum letzten Geräusch.', karte: `
+########################
+#@.....O.....O.....O...#
+#..*...O.....O.....O.*.#
+#......................#
+#.#######.####.#######.#
+#.#   *          *   #.#
+#.#  ##### ## #####  #.#
+#.#  #           #   #.#
+#..  .     S     .   ..#
+#.#  # *       * #   #.#
+#.#  ##### ## #####  #.#
+#.#*                *#.#
+#.#######.####.#######.#
+#..*....O......O...*..X#
+########################` },
+  { name: 'Viel Lärm um nichts', ziel: 8, zeit: 760, par: 119, kunst: { was: 'tier', min: 2 }, tipp: 'Olme horten Kristalle. Ein Stein überredet sie, einen herzugeben.', karte: `
+########################
+#@.........*...........#
+#..O..O.........O..O...#
+#..O..O..*...*..O..O.*.#
+#......................#
+#.####################.#
+#.#    O    O    O   #.#
+#.#   .#.  .#.  .#.  #.#
+#.                    .#
+#.#  S      S      S #.#
+#.#####.########.#####.#
+#..*..O....*....O...*..#
+#.....O.........O......#
+#..O......O........O..X#
+########################` },
+  { name: 'Ganz unten', ziel: 18, zeit: 1460, par: 157, wasser: [21, 22, 9], balken: 1, kunst: { was: 'tauch', max: 10 }, tipp: 'Tiefer geht es nicht. Bodo hat trotzdem nachgesehen.', karte: `
+################################
+#@..H......O........O.........X#
+#..........O...P....O.......*.##
+#..*..###..*..####..*..###.....#
+#.....#W#.....#..#.....#.#..O..#
+#..O..# #..O..#TT#..O..#*#..O..#
+#..O..# #..O..#TT#..O..#.#..*..#
+#..*..# #.....#**#.....#O#.....#
+#.....  .................  ....#
+#......... ......H......O......#
+#.####.########.########.####..#
+#.#    >              #.....O..#
+#.# *....O....*..O.*  #..*..O..#
+#.#####.##.#######.####.....*..#
+#..O.....O....O................#
+#..O..*..O..*.O..#########..O..#
+#..*.....*....*..#   S   #..O..#
+#....U...........  * . *  ..*..#
+#.########.#####.#########.....#
+#.#TTT  .....  >         #..P..#
+#.#   *.# *  * .    *  * .....*#
+################################` },
+];
+HOEHLEN.forEach((h, i) => { const z = h.karte.trim().split('\n'); h.nr = i; h.gegend = (i / 6) | 0; h.b = z[0].length; h.h = z.length; h.karte = z.join(''); h.zeit ??= 900; h.balken ??= 0; h.wasser ??= null; });
+
+// ─── Eingabe ─────────────────────────────────────────────────────────────────
+// Tastatur, Gamepad und Touch landen in denselben Namen:
+// l r u d, F (graben), z (Balken), zurueck, neu, start, esc, pause.
+const E = {
+  halten: {}, neu: {}, touch: {}, pad: {}, tipp: [], folge: [], zeiger: null, mobil: false,
+  BELEGUNG: { ArrowLeft: 'l', KeyA: 'l', ArrowRight: 'r', KeyD: 'r', ArrowUp: 'u', KeyW: 'u', ArrowDown: 'd', KeyS: 'd', Space: 'F', KeyE: 'z', KeyB: 'z', Backspace: 'zurueck', KeyU: 'zurueck', KeyR: 'neu', Enter: 'start', NumpadEnter: 'start', Escape: 'esc', KeyP: 'pause' },
+  init() {
+    addEventListener('keydown', (e) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target?.tagName || '')) return;
+      const a = this.BELEGUNG[e.code];
+      if (a || e.key === "'" || e.key === '/') e.preventDefault();
+      if (!e.repeat && a) this.druck(a);
+      if (!e.repeat && (e.key.length === 1 || e.key === 'Enter' || e.key === 'Backspace')) this.tipp.push(e.key);
+      Ton.init();
+    });
+    addEventListener('keyup', (e) => { const a = this.BELEGUNG[e.code]; if (a) this.halten[a] = 0; });
+    const weg = () => { this.halten = {}; this.touch = {}; if (szene && szene.fokusWeg) szene.fokusWeg(); };
+    addEventListener('blur', weg);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) weg(); });
+  },
+  druck(a) { this.halten[a] = 1; this.neu[a] = 1; this.merke(a); },
+  merke(a) { if ('lrud'.includes(a)) { this.folge = this.folge.filter((k) => k !== a); this.folge.push(a); } },
+  lies() {   // einmal pro 1/50 s
+    const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null;
+    if (!gp) { this.pad = {}; return; }
+    const b = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed), [x = 0, y = 0] = gp.axes, ax = Math.abs(x), ay = Math.abs(y);
+    const n = { l: (x < -0.45 && ax >= ay) || b(14), r: (x > 0.45 && ax >= ay) || b(15), u: (y < -0.45 && ay > ax) || b(12), d: (y > 0.45 && ay > ax) || b(13), F: b(0), z: b(2) || b(3), zurueck: b(1), start: b(9), pause: b(9), esc: b(8), neu: b(4), wz: b(5) };
+    for (const k in n) if (n[k] && !this.pad[k]) { this.neu[k] = 1; this.merke(k); }
+    this.pad = n;
+  },
+  h(k) { return !!(this.halten[k] || this.touch[k] || this.pad[k]); },   // gehalten
+  n(k) { return !!this.neu[k]; },                                         // gerade gedrückt
+  weiter() { return this.n('start') || this.n('F') || this.n('klick'); },
+  // Richtung für den nächsten Takt: die zuletzt gedrückte Taste gewinnt. 0 nichts, 1–4 wie im Spielkern
+  richtung() { for (let i = this.folge.length - 1; i >= 0; i--) if (this.h(this.folge[i])) return 'lrud'.indexOf(this.folge[i]) + 1; return 0; },
+  ende() { this.neu = {}; this.tipp.length = 0; this.zeiger = null; },
+};
+
+// ─── Felder und Dinge ────────────────────────────────────────────────────────
+// Alle Kacheln werden beim ersten Gebrauch gezeichnet und dann als kleine Farbfelder wiederverwendet.
+const NIX = 255, kachelCache = new Map();
+const LEINWAND = new Uint8Array(W * H);
+// Malt f auf eine leere Kachel (n × n) und merkt sich das Ergebnis. Der Ursprung liegt bei rand, rand.
+function kachel(name, f, n = K, rand = 0) {
+  let c = kachelCache.get(name); if (c) return c;
+  LEINWAND.set(fb); const a = [ox, oy, cx0, cy0, cx1, cy1]; for (let y = 0; y < n; y++) fb.fill(NIX, y * W, y * W + n);
+  ox = oy = rand; cx0 = cy0 = 0; cx1 = cy1 = n; f(); c = { n, rand, d: new Uint8Array(n * n) }; for (let y = 0; y < n; y++) c.d.set(fb.subarray(y * W, y * W + n), y * n);
+  [ox, oy, cx0, cy0, cx1, cy1] = a; fb.set(LEINWAND); kachelCache.set(name, c); return c;
+}
+function stempel(c, x, y) {
+  x = Math.round(x + ox) - c.rand; y = Math.round(y + oy) - c.rand; const n = c.n, x0 = Math.max(0, cx0 - x), x1 = Math.min(n, cx1 - x);
+  for (let j = Math.max(0, cy0 - y), e = Math.min(n, cy1 - y); j < e; j++) { let q = (y + j) * W + x + x0; for (let i = x0; i < x1; i++, q++) { const f = c.d[j * n + i]; if (f !== NIX) fb[q] = f; } }
+}
+const hasch = (x, y, s = 0) => { let h = (x * 374761393 + y * 668265263 + s * 1274126177) | 0; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+
+// maske: 1 links, 2 rechts, 4 oben, 8 unten ist etwas anderes (dort bekommt die Kachel eine Kante)
+function erdKachel(g, v, m) {
+  return kachel(`e${g}.${v}.${m}`, () => {
+    const E = FARBEN[g].erde; rect(0, 0, K, K, E[1]);
+    for (let y = 0; y < K; y++) for (let x = 0; x < K; x++) { const r = hasch(x, y, v * 7 + 1), q = hasch((x + v * 3) >> 2, (y + v) >> 1, v + 40); if (q > 0.72) px(x, y, E[2]); else if (q < 0.2) px(x, y, E[0]); if (r > 0.95) px(x, y, E[3]); else if (r < 0.05) px(x, y, E[0]); }
+    if (v === 1) { disc(6, 13, 2.2, E[0]); disc(6, 12.4, 1.8, E[3]); px(5, 12, E[4]); }                                          // Kiesel
+    if (v === 2) { disc(14, 6, 1.6, E[0]); disc(14, 5.5, 1.2, E[3]); disc(4, 15, 1.2, E[3]); }
+    if (v === 3 && g === 0) { line(2, 2, 8, 9, E[4]); line(8, 9, 7, 16, E[4]); line(8, 9, 14, 13, E[3]); line(5, 5, 11, 4, E[3]); }  // Würzelchen
+    if (v === 3 && g === 1) { rect(3, 9, 9, 2, H1); rect(3, 9, 9, 1, H2); }                                                       // Holzsplitter
+    if (v === 3 && g === 2) for (const [x, y] of [[5, 5], [12, 9], [7, 14]]) { px(x, y, T1); px(x + 1, y, T1); px(x, y - 1, T2); } // Pilzfäden
+    if (v === 3 && g === 3) { disc(10, 10, 3.4, E[0]); disc(10, 10, 2.6, E[2]); disc(10.4, 10.2, 1.2, E[0]); }                     // Schneckenabdruck
+    kante(m, E[4], E[3], E[0], FARBEN[g].gang[1]);
+  });
+}
+function kante(m, hell, mittel, dunkel, hinter) {
+  const Z = (n, s) => 1 + (hasch(n, s, 9) > 0.55 ? 1 : 0);
+  for (let i = 0; i < K; i++) {
+    if (m & 4) { const t = Z(i >> 1, 1) - 1; rect(i, 0, 1, t, hinter); px(i, t, hell); px(i, t + 1, mittel); }
+    if (m & 8) { const t = Z(i >> 1, 2) - 1; px(i, K - 1 - t, dunkel); px(i, K - 2 - t, dunkel); if (t) rect(i, K - t, 1, t, hinter); }
+    if (m & 1) { const t = Z(i >> 1, 3) - 1; rect(0, i, t, 1, hinter); px(t, i, mittel); }
+    if (m & 2) { const t = Z(i >> 1, 4) - 1; px(K - 1 - t, i, dunkel); if (t) rect(K - t, i, t, 1, hinter); }
+  }
+  for (const [a, x, y, dx, dy] of [[5, 0, 0, 1, 1], [6, K - 1, 0, -1, 1], [9, 0, K - 1, 1, -1], [10, K - 1, K - 1, -1, -1]]) if ((m & a) === a) for (let j = 0; j < 4; j++) for (let i = 0; i < 4 - j; i++) px(x + dx * i, y + dy * j, i === 3 - j ? (dy > 0 ? mittel : dunkel) : hinter);
+}
+function felsKachel(g, v, m) {
+  return kachel(`f${g}.${v}.${m}`, () => {
+    const F = FARBEN[g].fels; rect(0, 0, K, K, F[1]);
+    for (let y = 0; y < K; y++) for (let x = 0; x < K; x++) { const r = hasch(x, y, v + 90); if (r > 0.93) px(x, y, F[2]); else if (r < 0.06) px(x, y, F[0]); }
+    // Bruchstein: zwei Reihen mit Fugen
+    const s = v & 1 ? 5 : 12; rect(0, 9, K, 1, F[0]); rect(0, 19, K, 1, F[0]); rect(s, 0, 1, 9, F[0]); rect((s + 9) % K, 10, 1, 9, F[0]);
+    rect(0, 0, K, 1, F[2]); rect(0, 10, K, 1, F[2]); rect(s, 0, 1, 1, F[0]); rect((s + 9) % K, 10, 1, 1, F[0]); rect(s + 1, 1, 1, 7, F[2]); rect(((s + 9) % K) + 1, 11, 1, 7, F[2]);
+    if (v === 2) { line(3, 3, 7, 7, F[0]); px(8, 7, F[0]); } if (v === 3) { disc(14, 14, 1.5, F[0]); px(14, 14, F[2]); }
+    kante(m, F[3], F[2], F[0], FARBEN[g].gang[1]);
+  });
+}
+const gangKachel = (g, v) => kachel(`g${g}.${v}`, () => { const G = FARBEN[g].gang; rect(0, 0, K, K, G[1]); for (let y = 0; y < K; y++) for (let x = 0; x < K; x++) { const q = hasch((x + v * 5) >> 2, (y + v * 3) >> 2, v + 3); if (q > 0.74) px(x, y, G[2]); else if (q < 0.25) px(x, y, G[0]); } if (v === 1) { line(4, 6, 9, 8, G[2]); line(9, 8, 14, 5, G[2]); } });
+
+// Kugel mit Licht von links oben; n Stufen aus f, dunkel nach hell. Die Oberfläche dreht sich mit w.
+function kugel(cx, cy, r, f, w, krater) {
+  for (let y = -Math.ceil(r); y <= r; y++) for (let x = -Math.ceil(r); x <= r; x++) {
+    const q = (x * x + y * y) / (r * r); if (q > 1) continue;
+    const l = (-x * 0.55 - y * 0.75) / r * 0.75 + Math.sqrt(1 - q) * 0.62, d = (BAYER[((y + 32) & 3) * 4 + ((x + 32) & 3)] - 7.5) / 60; let s = clamp(Math.floor((l + d + 0.42) * f.length * 0.78), 0, f.length - 1);
+    if (krater) { const c = Math.cos(w), n = Math.sin(w), u = (x * c + y * n) / r, v = (-x * n + y * c) / r, k = krater(u, v); s = clamp(s + k, 0, f.length - 1); }
+    px(cx + x, cy + y, f[s]);
+  }
+}
+const STEINF = [G1, G2, G3, G4, G5, WEISS];
+const furche = (u, v) => (Math.abs(v - 0.35 * Math.sin(u * 3 + 0.6)) < 0.075 && u > -0.75 && u < 0.45 ? -2 : (u - 0.42) ** 2 + (v + 0.42) ** 2 < 0.035 ? -1 : (u + 0.4) ** 2 + (v - 0.55) ** 2 < 0.03 ? -1 : 0);
+const steinKachel = (dreh = 0) => kachel('stein' + (dreh & 15), () => { disc(9.5, 9.5, 9.6, SCHWARZ); kugel(9.5, 9.5, 8.6, STEINF, (dreh & 15) * Math.PI / 8, furche); });
+const kugelKachel = (dreh = 0) => kachel('assel' + (dreh & 15), () => { disc(9.5, 9.5, 9, SCHWARZ); kugel(9.5, 9.5, 8, [F0, F1, H1, H2, H3, H4], (dreh & 15) * Math.PI / 8, (u, v) => (Math.abs(((u * 2.6 + 10) % 1) - 0.5) < 0.12 ? -2 : 0)); });
+const fassKachel = (dreh = 0) => kachel('fass' + (dreh & 15), () => {
+  rect(3, 1, 14, 18, SCHWARZ); rect(2, 4, 16, 12, SCHWARZ); for (let y = 2; y < 18; y++) { const b = 5.6 + 1.9 * Math.sin((y - 1) / 18 * Math.PI); for (let x = -Math.round(b); x < b; x++) { const l = (x + b) / (2 * b), s = (x + 40) % 4 === 0 ? 0 : l < 0.2 ? 2 : l < 0.5 ? 3 : l < 0.8 ? 2 : 1; px(10 + x, y, [H0, H1, H2, H3][s]); } }
+  for (const y of [5, 14]) { const b = 7; rect(10 - b, y, b * 2, 2, G2); rect(10 - b + 2, y, 5, 1, G5); } if (dreh & 4) disc(10, 10, 1.5, H0);
+});
+const kristallKachel = (g, blitz = 0) => kachel(`k${g}.${blitz}`, () => {
+  const C = FARBEN[g].kristall, A = [[10, 1], [17, 7], [14, 17], [6, 17], [3, 7]], M = [10, 9];
+  poly([[10, -0.5], [18.5, 7], [15, 18.6], [5, 18.6], [1.5, 7]], SCHWARZ);
+  poly([A[4], A[0], M], C[2]); poly([A[0], A[1], M], C[1]); poly([A[1], A[2], M], C[0]); poly([A[2], A[3], M], C[1]); poly([A[3], A[4], M], C[2]);
+  poly([[10, 5], [13, 8], [10, 12], [7, 8]], C[2]); poly([[10, 5], [10, 12], [7, 8]], C[3]); line(3, 7, 10, 1, C[3]); line(10, 1, 17, 7, C[2]);
+  if (blitz) { const [x, y] = [[6, 5], [14, 6], [12, 14]][blitz - 1]; rect(x - 3, y, 7, 1, C[3]); rect(x, y - 3, 1, 7, C[3]); rect(x - 1, y - 1, 3, 3, WEISS); }
+});
+const balkenKachel = (u = 0) => kachel('balken' + (u > 9 ? 1 : u > 4 ? 2 : u > 0 ? 3 : 0), () => {
+  const k = u > 9 ? 1 : u > 4 ? 2 : u > 0 ? 3 : 0;
+  rect(1, 0, 18, 5, SCHWARZ); rect(2, 1, 16, 3, H2); rect(2, 1, 16, 1, H4); rect(6, 4, 8, 16, SCHWARZ); rect(7, 5, 6, 15, H2); rect(7, 5, 2, 15, H3); rect(12, 5, 1, 15, H1); rect(10, 7, 1, 11, H1); poly([[3, 5], [6, 5], [6, 9]], H1); poly([[13, 5], [17, 5], [13, 9]], H1);
+  if (k) line(7, 12, 12, 10, SCHWARZ); if (k > 1) { line(7, 13, 10, 15, SCHWARZ); line(9, 5, 11, 10, SCHWARZ); px(13, 11, H4); } if (k > 2) { line(8, 8, 12, 14, SCHWARZ); line(7, 16, 12, 17, SCHWARZ); rect(4, 13, 2, 1, H4); rect(14, 15, 2, 1, H4); line(3, 1, 6, 3, SCHWARZ); line(13, 3, 16, 1, SCHWARZ); }
+});
+const pilzKachel = (v, gross = 3) => kachel(`p${v}.${gross}`, () => {
+  const k = [0.4, 0.65, 0.85, 1][gross], y = 19 - 11 * k, r = 8.6 * k, x = 10 + (v - 1); rect(x - 2 * k - 1, y, 4 * k + 2, 19 - y + 1, SCHWARZ); rect(x - 2 * k, y, 4 * k, 19 - y, T3); rect(x + 1 * k, y, 1 * k, 19 - y, T2);
+  const hut = (d, f) => { for (let j = -Math.ceil(r + d); j <= 1 + d; j++) for (let i = -Math.ceil(r + d); i <= r + d; i++) if (i * i / ((r + d) ** 2) + j * j / ((r * 0.88 + d) ** 2) <= 1) px(x + i, y + j, typeof f === 'function' ? f(i / r, j / r) : f); };
+  hut(1.2, SCHWARZ); hut(0, (i, j) => (j > -0.08 ? T0 : i + j < -0.75 ? T3 : i + j < -0.1 ? T2 : i < 0.55 ? T1 : T0)); if (gross > 1) for (const [a, b] of [[-3, -4], [3, -5], [5, -2], [-6, -1]]) { disc(x + a * k, y + b * k, 1.2 * k, T3); }
+});
+const pumpeKachel = (hub = 0) => kachel('pumpe' + hub, () => { rect(5, 6, 8, 14, SCHWARZ); rect(6, 7, 6, 13, R1); rect(6, 7, 2, 13, R2); rect(11, 7, 1, 13, R0); rect(4, 17, 12, 3, SCHWARZ); rect(5, 18, 10, 2, G3); rect(12, 9, 6, 3, SCHWARZ); rect(12, 10, 5, 1, G4); rect(16, 11, 2, 3, G3); const h = hub ? 3 : 0; line(9, 5, 2, 1 + h * 3, SCHWARZ); line(9, 4, 2, h * 3, G5); line(9, 3, 2, h * 3 - 1, G4); rect(7, 3, 5, 4, G2); rect(8, 4, 2, 1, G5); });
+function ausgangKachel(g, auf, t) {
+  return kachel(`x${g}.${auf}.${t}`, () => {
+    const F = FARBEN[g].fels; rect(0, 0, K, K, F[1]); for (let i = 0; i < 9; i++) { const a = Math.PI * (1 + i / 8), x = 10 + Math.cos(a) * 9, y = 10 + Math.sin(a) * 8; disc(x, y, 2.3, SCHWARZ); disc(x, y, 1.8, i & 1 ? F[2] : F[3]); } rect(0, 10, 3, 10, F[2]); rect(17, 10, 3, 10, F[2]);
+    disc(10, 10, 6.6, SCHWARZ); rect(3, 10, 14, 10, SCHWARZ);
+    if (auf) { disc(10, 10, 6, Y1); rect(4, 10, 12, 10, Y1); disc(10, 11, 4.6 + (t & 1), Y2); rect(6, 11, 8, 9, Y2); disc(10, 12, 2.6 + (t & 1), Y3); rect(8, 12, 4, 8, Y3); for (let i = 0; i < 4; i++) rect(5 + i, 18 - i * 3, 10 - i * 2, 1, Y0); }
+    else { disc(10, 10, 6, H1); rect(4, 10, 12, 10, H1); for (const x of [6, 10, 13]) rect(x, 5, 1, 15, H0); rect(4, 9, 12, 1, H2); rect(4, 15, 12, 1, H2); disc(13, 13, 1.3, Y1); }
+  });
+}
+// ── Höhlentiere ──
+const asselKachel = (d, t) => kachel(`a${d}.${t & 3}`, () => {
+  const q = (u, v, r, f) => { const [x, y] = d === 1 ? [-u, v] : d === 2 ? [u, v] : d === 3 ? [v, -u] : [-v, u]; disc(9.5 + x, 9.5 + y, r, f); };
+  for (let i = 0; i < 5; i++) { const s = ((i + t) & 1 ? 1.6 : -0.6); q(-6 + i * 3, 6.6 + s * 0.4, 1, F1); q(-6 + i * 3 + s, 8.2, 0.9, F0); }
+  for (let i = 0; i < 5; i++) q(-6 + i * 2.9, 1 + (i === 0 || i === 4 ? 1 : 0), 5.2 - Math.abs(i - 2) * 0.7, SCHWARZ);
+  for (let i = 0; i < 5; i++) { const r = 4.3 - Math.abs(i - 2) * 0.7, y = 1 + (i === 0 || i === 4 ? 1 : 0); q(-6 + i * 2.9, y, r, i & 1 ? H1 : H2); q(-6.3 + i * 2.9, y - 1.4, r * 0.45, H4); }
+  q(7.8, 1, 2.6, SCHWARZ); q(7.6, 1, 2, H3); q(8.4, 0, 0.9, WEISS); q(8.8, 0, 0.4, SCHWARZ); q(9.6, -2.6, 0.6, H3); q(9, -1.8, 0.6, H3);
+});
+const schneckeKachel = (d, t) => kachel(`s${d}.${t & 3}`, () => {
+  const s = d === 1 ? -1 : 1, X = (u) => 9.5 + s * u, e = [0, 0.7, 1.2, 0.7][t & 3];
+  limb(X(-7.5), 17, X(5 + e), 17, 2.6, 2.6, SCHWARZ); limb(X(5 + e), 16, X(7 + e), 11, 2.8, 2.8, SCHWARZ); limb(X(-7.5), 17.4, X(5 + e), 17, 1.6, 2, P1); limb(X(5 + e), 16, X(7 + e), 11.4, 2, 2, P1); limb(X(-6), 16.6, X(4), 16.4, 0.6, 0.6, P2);
+  for (const q of [0, 2.6]) { line(X(6.4 + e + q * 0.6), 10, X(6.6 + e + q), 6, P1); disc(X(6.6 + e + q), 5.6, 1.1, WEISS); px(X(7 + e + q), 5.6, SCHWARZ); }
+  disc(X(-1.5), 9.5, 7.4, SCHWARZ); disc(X(-1.5), 9.5, 6.5, Y0); disc(X(-1.8), 9, 5.2, Y1); disc(X(-1.5), 9.6, 3.9, Y0); disc(X(-1.6), 9.2, 2.8, Y2); disc(X(-1.4), 9.6, 1.3, Y0); disc(X(-3.8), 6, 1, Y3);
+});
+const flederKachel = (z, t) => kachel(`w${z}.${t & 3}`, () => {
+  if (z === 0) { limb(9.5, 3, 9.5, 12, 4.6, 5.4, SCHWARZ); limb(9.5, 3, 9.5, 12, 3.6, 4.4, G4); limb(6.5, 3, 7.6, 14, 2.4, 1.8, G3); limb(12.5, 3, 11.4, 14, 2.4, 1.8, G3); disc(9.5, 13.5, 4, SCHWARZ); disc(9.5, 13.3, 3.2, G4); poly([[6, 14], [7, 19], [9, 16]], G4); poly([[13, 14], [12, 19], [10, 16]], G4); rect(7, 1, 1, 3, P1); rect(11, 1, 1, 3, P1); rect(7, 13, 2, 1, SCHWARZ); rect(11, 13, 2, 1, SCHWARZ); if (t & 2) px(9, 11, P1); return; }
+  const f = [-5, -2, 2, -2][t & 3], k = z === 1 ? 2 : 0; for (const s of [-1, 1]) { poly([[9.5, 8], [9.5 + s * 5, 6 + f * 0.6], [9.5 + s * 10, 8 + f], [9.5 + s * 7, 12 + f * 0.3], [9.5 + s * 3, 13]], SCHWARZ); poly([[9.5, 9], [9.5 + s * 5, 7 + f * 0.6], [9.5 + s * 9, 8.6 + f], [9.5 + s * 6, 11 + f * 0.3], [9.5 + s * 3, 12]], R0); line(9.5, 9, 9.5 + s * 9, 8 + f, G3); }
+  poly([[5, 9], [5, 2], [9, 6]], SCHWARZ); poly([[14, 9], [14, 2], [10, 6]], SCHWARZ); disc(9.5, 10.5, 5, SCHWARZ); disc(9.5, 10.5, 4.1, G3); disc(8.6, 9.6, 2, G4); poly([[6, 8], [6, 4], [8.4, 6.6]], P0); poly([[13, 8], [13, 4], [10.6, 6.6]], P0); disc(7.6, 10, 1.4, WEISS); disc(11.4, 10, 1.4, WEISS); px(8, 10, SCHWARZ); px(11, 10, SCHWARZ); rect(7, 13, 5, k ? 3 : 1, SCHWARZ); if (k) rect(8, 14, 3, 1, R1); px(7, 13, WEISS); px(11, 13, WEISS);
+});
+const olmKachel = (d, t, wach) => kachel(`o${d}.${t & 3}.${wach}`, () => {
+  const q = (u, v) => (d === 1 ? [9.5 - u, 11 + v] : d === 3 ? [9.5 + v, 9.5 - u] : d === 4 ? [9.5 - v, 9.5 + u] : [9.5 + u, 11 + v]), w = (u) => Math.sin(u * 0.55 + (t & 3) * Math.PI / 2) * 1.7;
+  const L = (a, b, r, s, f) => { const [x, y] = a, [m, n] = b; limb(...q(x, y), ...q(m, n), r, s, f); };
+  for (const [r, f] of [[1, SCHWARZ], [0, P1]]) { for (let u = -9; u < 5; u += 2) L([u, w(u)], [u + 2, w(u + 2)], 1.4 + (u + 9) * 0.13 + r, 1.6 + (u + 9) * 0.13 + r, f); L([5, w(5)], [7, 0], 3.2 + r, 2.6 + r, f); }
+  for (let u = -7; u < 5; u += 2) L([u, w(u) - 0.8], [u + 2, w(u + 2) - 0.8], 0.8, 0.8, P2); L([-4, 3], [-5, 5.4], 0.8, 0.8, P0); L([3, 3], [2, 5.6], 0.8, 0.8, P0);
+  for (const i of [0, 1, 2]) { L([3.5 - i * 0.8, -2.6], [1.5 - i * 1.8, -5.6 + i], 0.9, 0.7, R1); } if (wach) { L([8.6, 1.4], [6, 1.8], 0.5, 0.5, R0); L([6.8, -3.5], [6.8, -3.5], 0.7, 0.7, P0); } else L([6, 1.2], [8.4, 0.9], 0.5, 0.5, P0);
+});
+
+// ─── Bodo ────────────────────────────────────────────────────────────────────
+// Ein Maulwurf aus Kreisen und Kapseln, in jeder Größe zeichenbar. (x, y) ist die linke obere Ecke seines Feldes, s die Vergrößerung.
+// art: steht, geht, hoch, runter, grab, schieb, zu (Augen zu), knie (weiche Knie), traegt, taucht, um, jubel, sitzt, denkt
+function bodo(x, y, { art = 'steht', blick = 2, t = 0, s = 1, schau = 0, blinzel = false } = {}) {
+  const sp = blick === 1 ? -1 : 1, X = (u) => x + (sp > 0 ? u : 20 - u) * s - 0.5, Y = (v) => y + v * s - 0.5;
+  const D = (u, v, r, c) => disc(X(u), Y(v), r * s, c), L = (a, b, c, d, r, q, f) => limb(X(a), Y(b), X(c), Y(d), r * s, q * s, f), Q = (u, v, a, b, c) => ellipse(X(u), Y(v), a * s, b * s, c);
+  const P = (p, c) => poly(p.map(([u, v]) => [X(u), Y(v)]), c), bahn = Math.floor(t) & 3, auf = [0, 1, 0, -1][bahn];
+  const hand = (u, v, w = 0) => { D(u, v, 2.5, P1); D(u - 0.6, v - 0.7, 1.2, P2); for (const i of [-1.4, 0, 1.4]) D(u + i * Math.cos(w) + Math.sin(w) * 2.2, v + 2.2 * Math.cos(w) - i * Math.sin(w), 0.62, WEISS); };
+  const helm = (u, v, licht = true) => { for (let j = -5; j <= 0; j += 1 / s) { const b = 5.9 * Math.sqrt(1 - (j / 5.4) ** 2); rect(X(u) - b * s, Y(v + j), b * 2 * s, 1, j < -3.6 ? Y3 : j < -1.4 ? Y2 : Y1); } L(u - 6.4, v + 0.6, u + 6.4, v + 0.6, 0.9, 0.9, Y1); L(u - 6, v + 0.2, u + 4, v + 0.2, 0.35, 0.35, Y3); };
+  const lampe = (u, v) => { D(u, v, 2, G2); D(u, v, 1.4, Y3); D(u - 0.3, v - 0.4, 0.6, WEISS); };
+  const auge = (u, v, dx = 0, dy = 0, r = 1.7) => { D(u, v, r, WEISS); D(u + dx, v + dy, 0.85, SCHWARZ); };
+  const male = {
+    vorn(o = {}) {
+      const { hl = [3.6, 13.4], hr = [16.4, 13.4], b1 = 7, b2 = 13, ky = 0, wl = 0, wr = 0, mund = 0, backen = 0, dx = 0, dy = 0, vorneHand = false, augen = 1 } = o;
+      Q(b1, 18.6, 2.2, 1.2, P0); Q(b2, 18.6, 2.2, 1.2, P0); if (!vorneHand) { hand(...hl, wl); hand(...hr, wr); }
+      Q(10, 13.4 + ky, 6.4, 5.4, F2); Q(10, 9.4 + ky, 6 + backen * 0.6, 5.2, F2); Q(7.6, 11 + ky, 2.6, 5, F3); Q(10, 15 + ky, 3.8, 3.2, F4);
+      L(5, 12.9 + ky, 15, 12.9 + ky, 1.1, 1.1, R1); L(5.4, 12.5 + ky, 11, 12.5 + ky, 0.4, 0.4, R2);
+      if (backen) { D(5.4, 10.6 + ky, 2.4, F3); D(14.6, 10.6 + ky, 2.4, F3); }
+      if (augen) { if (blinzel) { L(6.6, 7.9 + ky, 8.4, 7.9 + ky, 0.4, 0.4, F0); L(11.6, 7.9 + ky, 13.4, 7.9 + ky, 0.4, 0.4, F0); } else { auge(7.4, 7.7 + ky, dx, dy); auge(12.6, 7.7 + ky, dx, dy); } }
+      D(10, 10.2 + ky, 2.3, P1); D(9.4, 9.5 + ky, 1, P2); if (mund === 1) L(8.6, 12.4 + ky, 11.4, 12.4 + ky, 0.5, 0.5, F0); if (mund === 2) { Q(10, 12.8 + ky, 2.2, 1.1, F0); L(8.6, 12.5 + ky, 11.4, 12.5 + ky, 0.35, 0.35, WEISS); } if (mund === 3) { Q(10, 13 + ky, 1.9, 1.7, R0); }
+      helm(10, 5.1 + ky); lampe(10, 3.2 + ky); if (vorneHand) { hand(...hl, wl); hand(...hr, wr); }
+    },
+    seite(o = {}) {
+      const { h1 = [14, 15.6], h2 = [6, 16], w1 = 0, w2 = 0, f1 = 0, f2 = 0, nick = 0, augeZu = blinzel } = o;
+      hand(...h2, w2); Q(6 + f1, 18.6, 2.3, 1.2, P0); Q(11 + f2, 18.6, 2.3, 1.2, P0);
+      Q(8, 13.2, 6.2, 5.2, F2); D(10.6, 9.6 + nick, 5.4, F2); L(12, 10.8 + nick, 17.2, 11.6 + nick, 3.3, 1.7, F2); Q(7, 11.6, 4, 3.6, F3); Q(9, 15.4, 4.4, 2.8, F4); L(4.6, 12.7, 13, 13, 1.1, 1.1, R1); L(4, 13, 1.6, 14.4 - auf * 0.8, 1, 0.8, R1); L(5, 12.3, 11, 12.5, 0.4, 0.4, R2);
+      D(18, 11.2 + nick, 1.7, P1); D(17.6, 10.7 + nick, 0.7, P2); if (augeZu) L(11.8, 8.2 + nick, 14, 8.2 + nick, 0.4, 0.4, F0); else auge(12.8, 8 + nick, 0.6, 0); helm(10.4, 5.4 + nick); lampe(14.4, 3.6 + nick); hand(...h1, w1);
+    },
+    rueck(o = {}) { const { hl = [4, 7], hr = [16, 11] } = o; Q(7, 18.4, 2.2, 1.3, P0); Q(13, 18.4, 2.2, 1.3, P0); hand(...hl, Math.PI); hand(...hr, Math.PI); Q(10, 13.2, 6.4, 5.6, F2); Q(10, 9.4, 6, 5, F2); Q(8, 12, 3, 5, F3); L(5, 12.6, 15, 12.6, 1.1, 1.1, R1); L(8, 13, 7, 16, 0.9, 0.7, R1); D(10, 18.2, 1.1, F1); helm(10, 6.2); },
+    um() { const z = Math.sin(t * 0.3) * 0.4; Q(10, 15.6, 7.6, 3.6, F2); Q(10, 14.6, 5, 2.4, F4); L(12.6, 12.6, 12.8, 17, 1.1, 1.1, R1); D(15.8, 14.8, 3.9, F2); hand(7, 11.6, Math.PI * 0.9); hand(11, 11.2 + z, Math.PI * 1.1); D(17.6, 13, 1.5, P1); for (const [u, v] of [[14.4, 13.4]]) { L(u - 1, v - 1, u + 1, v + 1, 0.4, 0.4, F0); L(u + 1, v - 1, u - 1, v + 1, 0.4, 0.4, F0); } Q(2.6, 13.4, 1.4, 2.2, P0); Q(2.6, 17, 1.4, 2.2, P0); },
+  };
+  const w = Math.sin(t * 1.9) * 0.9, f = {
+    steht: () => male.vorn({ dx: schau * 0.7 }),
+    geht: () => male.seite({ h1: [14 + auf * 1.8, 15.4], h2: [6 - auf * 1.8, 15.8], f1: auf * 2, f2: -auf * 2, nick: bahn & 1 ? 0.5 : 0 }),
+    grab: () => male.seite({ h1: [17.4, 13 + auf * 2.4], h2: [15.6, 13.6 - auf * 2.4], w1: Math.PI / 2, w2: Math.PI / 2, f1: auf, f2: -auf, nick: bahn & 1 ? 0.6 : 0 }),
+    schieb: () => male.seite({ h1: [18, 12.6], h2: [17.4, 15.4], w1: Math.PI / 2, w2: Math.PI / 2, f1: -2 + auf, f2: -1 - auf, nick: 1.2, augeZu: true }),
+    hoch: () => male.rueck({ hl: [4, 7 + auf * 2.4], hr: [16, 7 - auf * 2.4] }),
+    runter: () => male.vorn({ hl: [4.4, 16.4 + auf * 1.6], hr: [15.6, 16.4 - auf * 1.6], dy: 0.8 }),
+    zu: () => male.vorn({ hl: [7, 8.4 + w * 0.2], hr: [13, 8.4 - w * 0.2], wl: Math.PI, wr: Math.PI, vorneHand: true, augen: 0, mund: 1, b1: 8, b2: 12 }),
+    knie: () => male.vorn({ b1: 8 + w * 1.4, b2: 12 - w * 1.4, ky: Math.abs(w) * 0.7, hl: [5.4, 12.6 + w * 0.4], hr: [14.6, 12.6 - w * 0.4], wl: Math.PI, wr: Math.PI, vorneHand: true, mund: 2, dy: 0.9 }),
+    traegt: () => male.vorn({ hl: [4.4, 3.4], hr: [15.6, 3.4], wl: Math.PI, wr: Math.PI, ky: 0.8, mund: 1, dy: -0.8, b1: 6, b2: 14, vorneHand: true }),
+    taucht: () => male.vorn({ hl: [3.4, 11 + auf * 2.4], hr: [16.6, 11 - auf * 2.4], wl: 1, wr: -1, backen: 1, dy: -0.4 }),
+    jubel: () => male.vorn({ hl: [3.8, 6 + auf * 1.4], hr: [16.2, 6 - auf * 1.4], wl: Math.PI, wr: Math.PI, mund: 3, ky: bahn & 1 ? -0.8 : 0 }),
+    sitzt: () => male.vorn({ hl: [7, 14.4], hr: [13, 14.4 + (Math.sin(t * 0.5) > 0 ? 0.6 : 0)], wl: 0.6, wr: -0.6, vorneHand: true, b1: 5, b2: 15, ky: 0.6, dy: 0.7, dx: Math.sin(t * 0.12) }),
+    denkt: () => male.vorn({ hr: [12.6, 12.8], wr: Math.PI, vorneHand: true, dx: Math.sin(t * 0.2), dy: -0.8 }),
+    um: () => male.um(),
+  }[art] || male.vorn;
+  umriss(f); if (s > 2.5) { /* größere Figuren bekommen eine kräftigere Kontur */ zwang = SCHWARZ; const a = ox, b = oy; for (const [i, j] of [[-2, 0], [2, 0], [0, -2], [0, 2], [-1, 1], [1, 1], [1, -1], [-1, -1]]) { ox = a + i; oy = b + j; f(); } zwang = -1; ox = a; oy = b; f(); }
+  if (art === 'zu' || art === 'knie') for (let i = 0; i < 2; i++) { const q = ((t * 0.6 + i * 5) % 10) / 10; rect(X(i ? 18.4 : 1.4), Y(5 + q * 5), Math.max(1, s), Math.max(1, s * 1.5), q > 0.8 ? W2 : W3); }
+  if (art === 'um') for (let i = 0; i < 3; i++) { const a = t * 0.25 + i * 2.1; const u = X(14 + Math.cos(a) * 5), v = Y(8 + Math.sin(a) * 1.8); rect(u - s, v, 3 * s, s, Y2); rect(u, v - s, s, 3 * s, Y2); }
+  if (art === 'taucht') for (let i = 0; i < 3; i++) { const q = ((t * 0.35 + i * 3.3) % 10); disc(X(16 + Math.sin(q) * 1.2), Y(6 - q), (0.6 + i * 0.3) * s, W4); }
+  if (art === 'sitzt') { const u = X(10), v = Y(13.6); rect(u - 4 * s, v, 8 * s, 3 * s, SCHWARZ); rect(u - 3.5 * s, v + 0.5 * s, 7 * s, 2 * s, GR2); line(u - 5 * s, v - 2 * s, u + 1 * s, v + 1 * s, G5); line(u + 5 * s, v - 2 * s, u - 1 * s, v + 1 * s, G5); }   // er strickt
+}
+
+// ─── Die Höhle zeichnen ──────────────────────────────────────────────────────
+// Der Spielkern springt von Takt zu Takt. Hier wird dazwischen geglitten: f läuft von 0 bis 1 durch den laufenden Takt.
+const farbeNah = (r, g, b) => { let best = 0, w = 1e9; for (let i = 0; i < WSBLAU; i++) { const h = PAL[i], d = (parseInt(h.slice(1, 3), 16) - r) ** 2 * 0.9 + (parseInt(h.slice(3, 5), 16) - g) ** 2 * 1.3 + (parseInt(h.slice(5, 7), 16) - b) ** 2; if (d < w) { w = d; best = i; } } return best; };
+const mischTab = (ziel, k) => Uint8Array.from(PAL, (h) => { const q = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); return farbeNah(...q.map((v, i) => v * (1 - k) + ziel[i] * k)); });
+const NASSTAB = mischTab([34, 120, 170], 0.5), FEUCHTTAB = mischTab([10, 40, 70], 0.42), DUNKELTAB = mischTab([10, 8, 16], 0.62);
+
+// Bildzustand neben der Welt: wer kriecht gerade woher, welche Krümel fliegen
+const neuesBild = (w) => ({ d: new Uint8Array(w.n), t: new Int32Array(w.n).fill(-99), alter: new Map(), kruemel: [], ruck: 0, pegel: w.pegel, kx: null, ky: 0 });
+function bildTakt(w, v) {   // nach jedem schritt(): Bewegungen langsamer Tiere merken
+  for (let i = 0; i < w.n; i++) if (w.m[i] && TIER[w.typ[i]]) { v.d[i] = w.m[i]; v.t[i] = w.t; }
+  if (w.pilzneu && w.t % REGEL.pilz === 0) for (const i of w.pilzneu) v.alter.set(i, w.t);
+}
+function kruemel(v, i, b, n, farben, o = {}) { const x = (i % b) * K + K / 2, y = ((i / b) | 0) * K + K / 2; for (let k = 0; k < n && v.kruemel.length < 160; k++) v.kruemel.push({ x: x + rnd(12) - 6, y: y + rnd(12) - 6, vx: rnd(2) - 1, vy: -rnd(1.6) - 0.2, g: 0.09, t: 14 + rnd(16), c: farben[Math.floor(rnd(farben.length))], ...o }); }
+function kruemelTakt(v) { for (const k of v.kruemel) { k.x += k.vx; k.y += k.vy; k.vy += k.g; k.t--; } v.kruemel = v.kruemel.filter((k) => k.t > 0); if (v.ruck > 0) v.ruck -= 0.5; }
+
+const DX = [0, -1, 1, 0, 0], DY = [0, 0, 0, -1, 1];
+function kamera(w, v, f, sofort) {
+  const d = w.m[w.p], px0 = (w.p % w.b) * K - DX[d] * K * (1 - f), py0 = ((w.p / w.b) | 0) * K - DY[d] * K * (1 - f), hh = H - KOPF, bw = w.b * K, bh = w.h * K;
+  const zx = bw <= W ? (bw - W) / 2 : clamp(px0 + K / 2 - W / 2, 0, bw - W), zy = bh <= hh ? (bh - hh) / 2 : clamp(py0 + K / 2 - hh / 2, 0, bh - hh);
+  if (v.kx === null || sofort) { v.kx = zx; v.ky = zy; } v.kx += (zx - v.kx) * 0.14; v.ky += (zy - v.ky) * 0.14;
+}
+function dingKachel(w, i, g, t, rollt = 0) {
+  const x = i % w.b, u = w.u[i];
+  switch (w.typ[i]) {
+    case STEIN: return steinKachel(Math.round((x + rollt) * 3.2 + ((i / w.b) | 0) * 5)); case KUGEL: return kugelKachel(Math.round((x + rollt) * 3.2)); case FASS: return fassKachel(Math.round((x + rollt) * 4));
+    case KRISTALL: { const q = (t + i * 37) % 170; return kristallKachel(g, q < 12 ? 1 + ((q / 4) | 0) : 0); }
+    case BALKEN: return balkenKachel(u); case PUMPE: return pumpeKachel(0);
+    case ASSEL: return asselKachel(w.z[i], t >> 2); case SCHNECKE: return schneckeKachel(w.z[i], t >> 4); case FLEDER: return flederKachel(w.z[i], w.z[i] ? t >> 2 : t >> 5);
+    case OLM: return olmKachel(w.m[i] || 2, t >> 3, w.laut >= 0 ? 1 : 0);
+  }
+  return null;
+}
+// opt: { g: Gegend, t: Bildzähler, bodo: Pose oder null, raster }
+function maleWelt(w, v, f, opt) {
+  const g = opt.g, t = opt.t, b = w.b, wackel = v.ruck > 0 ? Math.round(rnd(v.ruck) - v.ruck / 2) : 0, OX = -Math.round(v.kx), OY = KOPF - Math.round(v.ky) + wackel;
+  bildVoll(); cy0 = KOPF; rect(0, KOPF, W, H - KOPF, SCHWARZ); ox = OX; oy = OY;
+  const x0 = Math.max(0, Math.floor(-OX / K)), x1 = Math.min(b, Math.ceil((W - OX) / K)), y0 = Math.max(0, Math.floor((KOPF - OY) / K)), y1 = Math.min(w.h, Math.ceil((H - OY) / K)), bewegt = [], T = w.typ;
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+    const i = y * b + x, c = T[i], X = x * K, Y = y * K, hv = hasch(x, y, 5);
+    if (c === ERDE || c === FELS) {
+      const fest1 = (j, aus) => (aus ? false : c === FELS ? T[j] !== FELS && T[j] !== AUSGANG : T[j] !== ERDE && T[j] !== FELS), m = (fest1(i - 1, x === 0) ? 1 : 0) | (fest1(i + 1, x === b - 1) ? 2 : 0) | (fest1(i - b, y === 0) ? 4 : 0) | (fest1(i + b, y === w.h - 1) ? 8 : 0);
+      stempel(c === ERDE ? erdKachel(g, hv < 0.55 ? 0 : hv < 0.75 ? 1 : hv < 0.9 ? 2 : 3, m) : felsKachel(g, hv < 0.3 ? 0 : hv < 0.8 ? 1 : hv < 0.92 ? 2 : 3, m), X, Y); continue;
+    }
+    stempel(gangKachel(g, hv < 0.2 ? 1 : 0), X, Y); if (c === LEER) { if (y && (T[i - b] === ERDE || T[i - b] === FELS)) rect(X, Y, K, 2, FARBEN[g].gang[0]); continue; }
+    if (c === AUSGANG) { stempel(ausgangKachel(g, w.kristalle >= w.ziel ? 1 : 0, w.kristalle >= w.ziel ? (t >> 3) & 1 : 0), X, Y); continue; }
+    if (c === PILZ) { const a = v.alter.has(i) ? w.t - v.alter.get(i) : 9; stempel(pilzKachel((x + y) % 3, clamp(a, 0, 3)), X, Y); continue; }
+    if (c === BODO) { bewegt.push([i, X, Y]); continue; }
+    if (w.m[i] || (TIER[c] && v.d[i])) { bewegt.push([i, X, Y]); continue; }
+    const q = LOSE[c] && w.z[i] === WACKELT ? Math.round(Math.sin(t * 1.6) * 1.3) : 0; stempel(dingKachel(w, i, g, t), X + q, Y);
+  }
+  for (const [i, X, Y] of bewegt) {
+    const c = T[i]; let d = w.m[i], r = d ? 1 - f : 0;
+    if (TIER[c]) { const dauer = c === SCHNECKE ? 3.6 : c === FLEDER && w.z[i] === 1 ? 1 : 1.8; d = v.d[i]; r = 1 - clamp((w.t - v.t[i] + f) / dauer, 0, 1); }
+    const x = X - DX[d] * K * r, y = Y - DY[d] * K * r;
+    if (c === BODO) { if (opt.bodo) bodo(x, y, opt.bodo); } else stempel(dingKachel(w, i, g, t, -DX[d] * r), x, y);
+  }
+  // Wasser: alles Offene wird blau, alles Feste feucht. Die Oberfläche schwappt.
+  if (w.pegel < w.h || v.pegel < w.h) {
+    v.pegel += clamp(w.pegel - v.pegel, -0.05, 0.05); const Y = v.pegel * K + OY; let yy = Math.max(KOPF, Math.round(Y));
+    for (; yy < H; yy++) { const fy = Math.floor((yy - OY) / K); if (fy >= w.h) break; for (let x = x0; x < x1; x++) { const c = T[fy * b + x], tab = c === ERDE || c === FELS || c === AUSGANG ? FEUCHTTAB : NASSTAB; const a = Math.max(0, x * K + OX), e = Math.min(W, x * K + K + OX); for (let q = yy * W + a, z = yy * W + e; q < z; q++) fb[q] = tab[fb[q]]; } }
+    const fy = Math.floor((Y - OY) / K + 0.01); if (fy < w.h && fy >= 0) for (let x = x0; x < x1; x++) { const c = T[fy * b + x]; if (c === ERDE || c === FELS || c === AUSGANG) continue; for (let q = 0; q < K; q++) { const s = Math.round(Math.sin((x * K + q) * 0.35 + t * 0.12) * 1); px(x * K + q, Y - OY + s, W4); px(x * K + q, Y - OY + s + 1, W3); } }
+  }
+  for (const k of v.kruemel) rect(k.x, k.y, k.gr || 2, k.gr || 2, k.c);
+  bildVoll();
+}
+// Kleines Vorschaubild einer Karte: ein Farbklecks je Feld
+function miniKarte(h, x, y, n, grau = false) {
+  const F = FARBEN[h.gegend], f = { '.': F.erde[1], '#': F.fels[1], ' ': F.gang[0], 'O': G5, '*': F.kristall[2], 'X': Y2, '@': P1, 'H': H3, 'U': H2, 'P': R1, 'T': T2, 'S': P2, 'W': R0, '(': Y1, ')': Y1 };
+  for (let i = 0; i < h.karte.length; i++) { let c = f[h.karte[i]] ?? H4; if (h.wasser && ((i / h.b) | 0) >= h.wasser[0]) c = NASSTAB[c]; rect(x + (i % h.b) * n, y + ((i / h.b) | 0) * n, n, n, grau ? DUNKELTAB[DUNKELTAB[c]] : c); }
+}
+
+// Vorführung auf dem Titelbild. Wird von tools/loesen.mjs aus den Lösungen geschrieben.
+const DEMO = [[0,"6rd4r2d6rRr2dDr5dlL4r2d"],[8,"5drl4drl2d7rdR3u6r2d3rd4rur2ulr3d"],[16,"7dD5dR3u5rd9rR3ru3rUl3d3l5r"]];
+
+// ─── Szenen: Vorspann, Titel, Menüs ──────────────────────────────────────────
+// Eine Szene hat start(), schritt() (50-mal pro Sekunde) und male().
+let szene = null, T = 0;
+const Szenen = {};
+function los(name, arg) { if (szene && szene.weg) szene.weg(); szene = Szenen[name]; T = 0; E.neu = {}; E.tipp.length = 0; E.zeiger = null; if (szene.start) szene.start(arg); }
+const blink = (n = 5) => (T >> n) & 1;
+const TOUCH = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const leer = (c = SCHWARZ) => { gerahmt = false; bildVoll(); cls(c); };
+const mittig = (s, y, c, sc = 1) => { s = gross(s); schatten(s, Math.round((W - s.length * 8 * sc) / 2), y, c, sc); };
+const drin = (r, z) => z && z.x >= r[0] && z.x < r[0] + r[2] && z.y >= r[1] && z.y < r[1] + r[3];
+function tonTasten() {   // 7 Ton, 8 leise, 9 Bildzeilen, 0 Vollbild: überall gleich
+  let s = null; for (const k of E.tipp) { if (k === '7') { Ton.schalte('an'); s = Ton.an ? 'TON AN' : 'TON AUS'; } if (k === '8') { Ton.schalte('psst'); s = Ton.psst ? 'LEISER MODUS' : 'VOLLE LAUTSTÄRKE'; } if (k === '9') { S.crt = !S.crt; merkEinstellung(); s = S.crt ? 'BILDZEILEN AN' : 'BILDZEILEN AUS'; } if (k === '0') vollbild(); }
+  return s;
+}
+// Holztafel für Texte
+function tafel(x, y, w, h) { rect(x - 1, y - 1, w + 2, h + 3, SCHWARZ); rect(x, y, w, h, H1); for (let j = 0; j < h; j += 13) { rect(x, y + j, w, 1, H0); rect(x, y + j + 1, w, 1, H2); for (let i = 0; i < w; i += 1) if (hasch(i >> 3, j, 77) > 0.8) px(x + i, y + j + 5 + ((i >> 3) & 3), H0); } rect(x + 3, y + 3, w - 6, h - 6, G0); box(x + 3, y + 3, w - 6, h - 6, H0); for (const [a, b] of [[x + 1, y + 1], [x + w - 3, y + 1], [x + 1, y + h - 3], [x + w - 3, y + h - 3]]) rect(a, b, 2, 2, H4); }
+// Menü: Liste aus [Text, Aktion]. Tasten, Gamepad und Antippen wählen gleich aus.
+function menueSchritt(m, L, x, y, w, z) {
+  if (E.n('d')) { m.w = (m.w + 1) % L.length; Ton.fxAb('zahl'); } if (E.n('u')) { m.w = (m.w + L.length - 1) % L.length; Ton.fxAb('zahl'); }
+  m.w = Math.min(m.w, L.length - 1); let tun = T > 8 && (E.n('start') || E.n('F'));
+  if (E.zeiger) L.forEach((_, i) => { if (drin([x, y + i * z - (z - 8) / 2, w, z], E.zeiger)) { m.w = i; tun = true; } });
+  if (tun) { Ton.fxAb('wahl'); L[m.w][1](); return true; }
+  const s = E.n('l') ? -1 : E.n('r') ? 1 : 0; if (s && L[m.w][2]) { Ton.fxAb('zahl'); L[m.w][2](s); }
+  return false;
+}
+function menueMalen(m, L, x, y, z, c = G5) { L.forEach((q, i) => { schatten(q[0], x, y + i * z, i === m.w ? Y2 : c); if (i === m.w) { const a = x - 13 + (blink(3) ? 1 : 0); stempelKlein(a, y + i * z - 1); } }); }
+const stempelKlein = (x, y) => { poly([[x + 4, y], [x + 8, y + 4], [x + 6, y + 9], [x + 2, y + 9], [x, y + 4]], SCHWARZ); poly([[x + 4, y + 1], [x + 7, y + 4], [x + 5, y + 8], [x + 3, y + 8], [x + 1, y + 4]], Y2); px(x + 3, y + 3, Y3); px(x + 3, y + 4, Y3); };
+
+// ── 0. Browser geben Ton erst nach einem Tastendruck frei ──
+Szenen.auf = {
+  start() { Ton.stille(); },
+  schritt() { if (T > 5 && (E.weiter() || E.n('esc') || E.tipp.length)) { Ton.init(); Ton.fxAb('klick'); los('logo'); } },
+  male() {   // nur eine Helmlampe im Dunkeln
+    leer(); const x = 240, y = 132, r = 34 + Math.sin(T * 0.07) * 3; for (let j = -46; j <= 46; j++) for (let i = -46; i <= 46; i++) { const d = Math.sqrt(i * i + j * j) + BAYER[((j & 3) << 2) + (i & 3)] * 0.9; if (d < r * 0.42) px(x + i, y + j, H1); else if (d < r) px(x + i, y + j, H0); }
+    disc(x, y, 7, G2); disc(x, y, 5.4, Y3); disc(x - 1, y - 1, 2.4, WEISS); mittig(TOUCH ? 'ANTIPPEN' : 'TASTE DRÜCKEN', 198, blink(5) ? WEISS : G4);
+  },
+};
+
+// ── 1. Das Zeichen von Wissmann Soft: ein W, um dessen mittlere Spitze sich ein S windet ──
+// Von Oliver abgenommen. Form und Bewegung bitte so lassen, ein Test vergleicht sie mit der Vorlage.
+// wsLogo(t) liefert für das Bild t (50 pro Sekunde) 25 Zeilen zu 40 Feldern: [Zeichen, Farbe] oder null.
+const WS_FARBEN = { w: WSW, s: WSS, s2: WSHELL, t: WSHELL, d: WSGRAU };
+function wsLogo(t){
+  const B=40,H=25,g=Array.from({length:H},()=>Array(B).fill(null));
+  const setz=(x,y,z,f)=>{x=Math.round(x);y=Math.round(y);if(x>=0&&x<B&&y>=0&&y<H)g[y][x]=z===' '?null:[z,f];};
+  // W: vier Balken, baut sich von oben auf
+  const P=[[3,2],[11,18],[19.5,5],[28,18],[36,1]], bisY=1+t/4;
+  for(let i=0;i<4;i++){const[a,b]=P[i],[c,d]=P[i+1];
+    for(let y=Math.min(b,d);y<=Math.max(b,d);y++){ if(y>bisY)continue;
+      const x=a+(c-a)*(y-b)/(d-b); for(let k=-1;k<=1;k++)setz(x+k,y,'W',WS_FARBEN.w);}}
+  // S: zwei Bögen, schlängelt sich von unten nach oben, mal vor, mal hinter dem W
+  const N=400, s=[];
+  for(let i=0;i<=N;i++){const u=i/N; let a,cy;
+    if(u<.5){a=(-155+u*2*245)*Math.PI/180;cy=11.5;}else{a=(270-(u-.5)*2*245)*Math.PI/180;cy=5;}
+    s.push([19.5+5.5*Math.cos(a),cy-3.25*Math.sin(a),u]);}
+  const kopf=(t-70)/110, vorn=u=>Math.floor(u*4+.5)%2===0, W=g.map(r=>r.slice());
+  const licht=((t-200)%150)/60;
+  for(const[x,y,u]of s){ if(u>kopf||!vorn(u))continue; for(let k=-2;k<=3;k++)setz(x+k,y,' '); }
+  for(const[x,y,u]of s){ if(u>kopf)continue;
+    for(let k=0;k<=1;k++){const X=Math.round(x+k),Y=Math.round(y);
+      if(!vorn(u)&&W[Y]&&W[Y][X])continue;
+      setz(X,Y,'S',t>200&&Math.abs(u-licht)<.05?WS_FARBEN.s2:WS_FARBEN.s);}}
+  // Schrift, Zeichen für Zeichen. Der C64 hatte ab Werk kein ß.
+  const zeile=(txt,y,ab,f)=>{const n=Math.floor((t-ab)/3);[...txt].forEach((z,i)=>{if(i<n)setz(Math.floor((B-txt.length)/2)+i,y,z,f);});
+    if(n>=0&&n<=txt.length)setz(Math.floor((B-txt.length)/2)+n,y,'█',f);};
+  zeile('W I S S M A N N   S O F T',21,190,WS_FARBEN.t);
+  zeile('PRÄSENTIERT',23,275,WS_FARBEN.d);
+  return g;
+}
+Szenen.logo = {
+  DAUER: 350,
+  start(danach) { this.danach = danach || 'crack'; Ton.stille(); },
+  schritt() {
+    if (T > 10 && (Object.keys(E.neu).length || E.tipp.length)) { Ton.fxAb('wahl'); return los(this.danach); }
+    if (T === 180) Ton.fxAb('stern'); if ((T > 190 && T < 265 || T > 275 && T < 309) && T % 6 === 0) Ton.fxAb('zahl');
+    if (T >= this.DAUER) los(this.danach);
+  },
+  male() { gerahmt = true; rahmen = WSRAHMEN; bildInnen(); rect(0, 0, IW, IH, WSBLAU); wsLogo(T).forEach((r, y) => r.forEach((z, x) => { if (z) text(z[0], x * 8, y * 8, z[1]); })); rahmenMalen(); bildVoll(); },
+};
+
+// ── 2. Cracktro: ein Kristall dreht sich, darunter läuft die Schrift ──
+const LAUFTEXT = '                    ASTRA UND OLIVER PRÄSENTIEREN:   M A U L H E L D   ...   EIN GRAB- UND DENKSPIEL MIT 24 HÖHLEN, SECHZEHN SORTEN FELDERN UND EINEM MAULWURF, DEM SCHON AUF EINEM MAULWURFSHÜGEL SCHWINDLIG WIRD   ...   KEIN STEIN FÄLLT HIER ZUFÄLLIG. JEDER WACKELT ERST, DAS GEHÖRT SICH SO   ...   JEDE HÖHLE HAT MINDESTENS ZWEI LÖSUNGEN. FINDEST DU EINE DRITTE, BEHALT SIE FÜR DICH ODER BAU IN DER WERKSTATT EINE HÖHLE DRUMHERUM   ...   GRÜSSE GEHEN AN: ALLE, DIE IHRE LEVEL FRÜHER AUF KARIERTES PAPIER GEZEICHNET HABEN   ...   DIE ELSTER IM KRAN   ...   DEN AFFEN IM QUELLTEXT   ...   DIE ELF MEISTER   ...   JOHN CONWAY, DER GEZEIGT HAT, DASS DREI NACHBARN REICHEN   ...   UND AN DEN OLM. LEISE, ER HÖRT MIT   ...   UND JETZT: HELM AUF, LICHT AN, AUGEN ZU   ...   ';
+Szenen.crack = {
+  start() { Ton.musik('crack'); this.st = Array.from({ length: 90 }, (_, i) => [fest(i) * W, fest(i + 100) * 210, 0.3 + (i % 4) * 0.5, i % 4]); },
+  schritt() { if (T > 10 && (E.weiter() || E.n('esc') || E.tipp.some((k) => k.length > 1))) { Ton.fxAb('wahl'); los('titel'); } },
+  male() {
+    leer(); for (const [x, y, v, f] of this.st) px((x + T * v) % W, y, [G2, G3, G4, WEISS][f]);
+    const B = [[R0, R1, R2, Y3, R2, R1, R0], [W0, W1, W2, W4, W2, W1, W0], [GR0, GR1, GR2, GR3, GR2, GR1, GR0], [Y0, Y1, Y2, WEISS, Y2, Y1, Y0]];
+    const balken = B.map((F, b) => [Math.sin(T * 0.026 + b * 0.8), F]); const zeige = (v) => { for (const [q, F] of balken) if ((Math.cos(T * 0.026 + B.indexOf(F) * 0.8) > 0) === v) F.forEach((c, i) => rect(0, 118 + q * 68 + i * 2, W, 2, c)); };
+    zeige(false); this.kristall(240, 122, 62); zeige(true);
+    ox = oy = 0; logo('MAULHELD', 106, 12, (j) => [Y3, Y3, Y2, Y2, Y1, Y1, Y0, Y0][clamp(j >> 2, 0, 7)], { schraeg: 0, tiefFarbe: R0 }); mittig('ASTRA & OLIVER · 2026', 54, G5); if (blink()) mittig(TOUCH ? 'ANTIPPEN = WEITER' : 'LEERTASTE = WEITER', 222, GR3);
+    const p = T * 2; for (let i = 0; i < 32; i++) { const k = (p / 16 + i) | 0, x = i * 16 - (p % 16), z = LAUFTEXT[k % LAUFTEXT.length], y = 262 + Math.sin(T * 0.06 + i * 0.32) * 11; text(z, x + 2, y + 2, H0, 2); text(z, x, y, [Y2, Y1, R2, Y1][(k >> 2) & 3], 2); }
+    rect(0, 246, W, 1, G2); rect(0, 296, W, 1, G2);
+  },
+  kristall(cx, cy, r) {   // sechsseitiger Doppelkegel, Flächen nach Tiefe sortiert
+    const a = T * 0.035, n = Math.sin(T * 0.019) * 0.5, P = [], proj = (x, y, z) => { const Y = y * Math.cos(n) - z * Math.sin(n), Z = y * Math.sin(n) + z * Math.cos(n), k = 1 / (1 + Z * 0.16); return [cx + x * r * k, cy + Y * r * k, Z]; };
+    const ring = (h, q) => Array.from({ length: 6 }, (_, i) => [Math.cos(a + i * Math.PI / 3) * q, h, Math.sin(a + i * Math.PI / 3) * q]), o = ring(-0.62, 0.52), m = ring(-0.16, 0.86), u = [0, 1.12, 0], C = FARBEN[(T >> 8) & 3].kristall;
+    for (let i = 0; i < 6; i++) { const j = (i + 1) % 6; P.push([o[i], o[j], m[j], m[i]], [m[i], m[j], u]); } P.push(o);
+    for (const f of P.map((p) => ({ p: p.map((q) => proj(...q)), z: p.reduce((s, q) => s + proj(...q)[2], 0) / p.length, l: p.reduce((s, q) => s - q[0] * 0.7 - q[1] * 0.9 - q[2] * 0.5, 0) / p.length })).sort((x, y) => y.z - x.z)) { poly(f.p, C[clamp(Math.floor(1.7 + f.l * 1.7), 0, 3)]); for (let i = 0; i < f.p.length; i++) line(...f.p[i].slice(0, 2), ...f.p[(i + 1) % f.p.length].slice(0, 2), f.z < 0 ? C[3] : C[1]); }
+  },
+};
+
+// ── 3. Titelbild ──
+const HI0 = [['Edda', 24000], ['Olm', 18000], ['Kuno', 13000], ['Assel', 9000], ['Rosa', 6000], ['Bodo', 40]].map(([n, p]) => ({ n, p, h: 0, g: 1 }));
+let bestenliste = (() => { const l = Speicher.lies('best', null); return Array.isArray(l) && l.length && l.every((e) => e && typeof e.n === 'string' && Number.isFinite(e.p)) ? l.slice(0, 10) : HI0; })();
+// Fortschritt je Höhle: m = Abzeichen (1 geschafft, 2 alle Kristalle, 4 flink, 8 Kunststück), p = beste Punkte
+let fortschritt = (() => { const l = Speicher.lies('hoehlen', []); return Array.from({ length: HOEHLEN.length }, (_, i) => { const e = Array.isArray(l) && l[i]; return { m: e ? e.m & 15 : 0, p: e && Number.isFinite(e.p) ? e.p : 0 }; }); })();
+const geloest = () => fortschritt.filter((e) => e.m & 1).length, abzeichen = () => fortschritt.reduce((s, e) => s + (e.m >> 1 & 1) + (e.m >> 2 & 1) + (e.m >> 3 & 1), 0);
+const offenBis = () => Math.min(HOEHLEN.length - 1, geloest() + 2);   // immer drei Höhlen zur Wahl: Wer festhängt, geht einfach weiter
+let reise = (() => { const r = Speicher.lies('reise', null); return r && Number.isInteger(r.nr) && r.nr > 0 && r.nr < HOEHLEN.length && r.helme > 0 && Number.isFinite(r.punkte) ? { nr: r.nr, helme: clamp(r.helme | 0, 1, 9), punkte: r.punkte, grad: clamp(r.grad | 0, 0, 2) } : null; })();
+const merkReise = () => Speicher.schreib('reise', reise);
+const meld = (s, t = 200) => { Szenen.titel.msg = [s, t]; };
+Szenen.titel = {
+  start() { this.w ??= 0; this.w = 0; this.buch = ''; this.msg = null; Ton.musik('titel'); this.wiese = null; },
+  menue() {
+    const L = []; if (reise) L.push([`WEITER BEI HÖHLE ${reise.nr + 1}`, () => { S.grad = reise.grad; S.ruhig = false; los('spiel', { nr: reise.nr, art: 'reise' }); }]);
+    L.push(['NEUE REISE', () => los('grad')], ['HÖHLE WÄHLEN', () => los('auswahl')], ['WERKSTATT', () => los('werkstatt')], ['ANLEITUNG', () => los('hilfe')], ['BESTENLISTE', () => los('best')], ['EINSTELLUNGEN', () => los('einst')], ['VORSPANN', () => los('logo')]); return L;
+  },
+  schritt() {
+    if (this.msg && --this.msg[1] <= 0) this.msg = null; const m = tonTasten(); if (m) meld(m, 90);
+    for (const k of E.tipp) if (k.length === 1 && k !== ' ') { this.buch = (this.buch + k.toUpperCase()).slice(-8); if (this.buch.endsWith('WS') && !this.buch.endsWith('SWS')) return los('logo'); if (this.buch.endsWith('CONWAY')) { this.saeen(); Ton.fxAb('stern'); } }
+    if (this.wiese && T % 10 === 0) this.leben(); if (T > 1600 && !this.msg) return los('demo');
+    if (menueSchritt(this, this.menue(), 40, 176, 200, 16)) T = Math.min(T, 1);
+  },
+  // Kleines Geheimnis: Wer CONWAY tippt, sät Pilze in den Himmel. Sie halten sich an seine Regeln.
+  saeen() { this.wiese = new Uint8Array(48 * 16); for (const [x, y] of [[4, 6], [5, 6], [4, 7], [5, 7], [14, 6], [14, 7], [14, 8], [15, 5], [15, 9], [16, 4], [16, 10], [17, 4], [17, 10], [18, 7], [19, 5], [19, 9], [20, 6], [20, 7], [20, 8], [21, 7], [24, 4], [24, 5], [24, 6], [25, 4], [25, 5], [25, 6], [26, 3], [26, 7], [28, 2], [28, 3], [28, 7], [28, 8], [38, 4], [38, 5], [39, 4], [39, 5]]) this.wiese[y * 48 + x] = 1; },
+  leben() { const a = this.wiese, b = new Uint8Array(a.length); for (let y = 0; y < 16; y++) for (let x = 0; x < 48; x++) { let n = 0; for (let j = -1; j < 2; j++) for (let i = -1; i < 2; i++) if ((i || j) && x + i >= 0 && x + i < 48 && y + j >= 0 && y + j < 16) n += a[(y + j) * 48 + x + i]; b[y * 48 + x] = n === 3 || (n === 2 && a[y * 48 + x]) ? 1 : 0; } this.wiese = b; },
+  male() {
+    leer(); this.kulisse(); if (this.wiese) for (let i = 0; i < this.wiese.length; i++) if (this.wiese[i]) { disc((i % 48) * 10 + 5, ((i / 48) | 0) * 9 + 6, 3.6, T1); disc((i % 48) * 10 + 4, ((i / 48) | 0) * 9 + 5, 1.6, T3); }
+    logo('MAULHELD', 24, 16, (j) => [Y3, Y3, Y2, Y2, Y1, Y1, Y0, Y0][clamp(j >> 2, 0, 7)], { schraeg: 0, tiefFarbe: R0, abstand: 34 }); schatten('GROSSE KLAPPE, WEICHE KNIE.', 40, 58, WEISS);
+    menueMalen(this, this.menue(), 40, 176, 16, H4);
+    const n = geloest(); if (n) schatten(`${n} VON 24 HÖHLEN · ${abzeichen()} VON 72 ABZEICHEN`, 8, H - 10, H4); if (this.msg) { const s = this.msg[0]; rect(0, 150, W, 14, SCHWARZ); mittig(s, 153, Y2); } text('V' + VERSION, W - 36, H - 10, FARBEN[0].erde[0]);
+  },
+  kulisse() {
+    verlauf(0, 0, W, 150, HIMMEL); for (let i = 0; i < 40; i++) { const x = fest(i) * W, y = fest(i + 50) * 60; if ((T + i * 17) % 130 > 8) px(x, y, i % 3 ? HIMMEL[4] : WEISS); } disc(400, 40, 15, HIMMEL[5]); disc(400, 40, 13, WEISS);
+    poly([[0, 150], [0, 120], [60, 104], [130, 122], [210, 98], [300, 124], [380, 102], [W, 126], [W, 150]], HIMMEL[1]); poly([[0, 150], [0, 134], [90, 124], [190, 138], [290, 126], [400, 140], [W, 130], [W, 150]], HIMMEL[0]);
+    const F = FARBEN[0]; for (let y = 0; y < 9; y++) for (let x = 0; x < 24; x++) { const h = hasch(x, y, 21); stempel(erdKachel(0, h < 0.6 ? 0 : h < 0.8 ? 1 : h < 0.93 ? 2 : 3, 0), x * K, 150 + y * K); }
+    for (let x = 0; x < W; x++) { const h = 3 + hasch(x >> 1, 0, 8) * 4; rect(x, 150 - h * 0.4, 1, h + 2, GR1); px(x, 150 - h * 0.4, GR3); if (hasch(x, 1, 8) > 0.85) rect(x, 143, 1, 7, GR2); }
+    // Gänge und ein paar Schätze im Boden
+    limb(330, 176, 330, 236, 15, 15, F.gang[1]); limb(330, 236, 440, 252, 15, 13, F.gang[1]); limb(300, 290, 440, 252, 11, 13, F.gang[1]); stempel(kristallKachel(0, (T % 150) < 12 ? 1 + ((T % 150) >> 2) : 0), 412, 242); stempel(kristallKachel(0, ((T + 70) % 150) < 12 ? 2 : 0), 300, 280); stempel(steinKachel(3), 428, 206); stempel(steinKachel(7), 262, 220); stempel(kristallKachel(0), 446, 292);
+    if (!((T >> 7) & 1)) stempel(asselKachel(2, T >> 2), 318 + (T % 128) * 0.7, 230 + (T % 128) * 0.1);
+    // Der Held auf dem Gipfel: ein Maulwurfshügel, einen halben Meter hoch
+    poly([[262, 152], [282, 134], [306, 124], [330, 118], [356, 124], [380, 136], [398, 152]], F.erde[0]); poly([[266, 152], [286, 136], [308, 126], [330, 120], [354, 126], [376, 138], [392, 152]], F.erde[2]); for (let i = 0; i < 60; i++) { const a = fest(i) * 100 - 50, y = 150 - fest(i + 9) * (28 - Math.abs(a) * 0.5); rect(330 + a, y, 3, 2, F.erde[i & 1 ? 3 : 1]); }
+    const p = T % 420; bodo(292, 44, { s: 4, art: p < 260 ? 'knie' : p < 330 ? 'zu' : 'steht', t: T * 0.28, blinzel: T % 90 < 5, schau: 0 });
+  },
+};
+
+// ── Vor der Reise: Tempo wählen ──
+Szenen.grad = {
+  start() { this.w = S.grad; },
+  schritt() { if (E.n('esc')) return los('titel'); menueSchritt(this, GRADE.map((q, i) => [q.name, () => { S.grad = i; S.ruhig = false; merkEinstellung(); reise = { nr: 0, helme: q.helme, punkte: 0, grad: i }; los('vorgeschichte'); }]), 60, 120, 360, 40); },
+  male() { grund(0); mittig('WIE MUTIG BIST DU HEUTE?', 40, Y2, 2); mittig('DIE HÖHLEN SIND IMMER DIESELBEN, NUR DAS TEMPO ÄNDERT SICH.', 72, G5); GRADE.forEach((q, i) => { const y = 120 + i * 40, a = i === this.w; if (a) { rect(52, y - 9, 376, 32, G1); box(52, y - 9, 376, 32, Y1); } schatten(q.name, 100, y - 2, a ? Y2 : G5); text(q.text, 100, y + 10, a ? WEISS : G4); bodo(64, y - 4, { art: ['sitzt', 'steht', 'jubel'][i], t: a ? T * 0.2 : 0 }); }); fuss('ZURÜCK'); },
+};
+const grund = (g) => { leer(); for (let y = 0; y < 16; y++) for (let x = 0; x < 24; x++) stempel(gangKachel(g, hasch(x, y, 5) < 0.2 ? 1 : 0), x * K, y * K); for (let x = 0; x < 24; x++) { stempel(felsKachel(g, x & 3, 8), x * K, -8); stempel(felsKachel(g, (x + 1) & 3, 4), x * K, H - 8); } };
+const fuss = (s) => { schatten(TOUCH ? 'ZURÜCK' : 'ESC = ' + s, 8, H - 20, G5); };
+const zurueckGetippt = () => E.n('esc') || drin([0, H - 28, 110, 28], E.zeiger);
+
+// ── Warum er überhaupt losmuss ──
+Szenen.vorgeschichte = {
+  TEXT: ['GESTERN ABEND, IM WURZELKELLER, HAT BODO ERZÄHLT:', '24 HÖHLEN, ALLE BEZWUNGEN. GANZ ALLEIN. OHNE LAMPE.', 'ALLE HABEN GESTAUNT.', '', 'HEUTE FRÜH STAND EDDA VOR DER TÜR UND SAGTE:', '"SCHÖN. DANN BRING UNS DOCH EIN PAAR KRISTALLE MIT."'],
+  start() { Ton.musik('abspann'); }, schritt() { if (T > 12 && (E.weiter() || E.n('esc')) || T > 1100) { Ton.fxAb('wahl'); los('spiel', { nr: 0, art: 'reise' }); } },
+  male() { grund(0); const n = T * 0.55; let k = 0; this.TEXT.forEach((z, i) => { text(z.slice(0, Math.max(0, n - k)), 40, 46 + i * 15, i > 3 ? Y3 : WEISS); k += z.length + 14; }); const fertig = n > k; rect(0, 268, W, 4, FARBEN[0].erde[4]); for (let x = 0; x < 24; x++) { stempel(erdKachel(0, x & 1, 4), x * K, 268); stempel(erdKachel(0, 0, 0), x * K, 288); stempel(erdKachel(0, 0, 0), x * K, 308); } bodo(120, 190, { s: 4, art: n > 260 ? 'knie' : n > 180 ? 'steht' : 'jubel', t: T * 0.2, blinzel: T % 80 < 5 }); edda(290, 190, n > 180); if (fertig && blink()) schatten(TOUCH ? 'ANTIPPEN' : 'LEERTASTE', 392, 250, Y2); },
+};
+// Edda: dieselbe Familie, Kopftuch statt Helm, weiß Bescheid
+function edda(x, y, da) { if (!da) return; const s = 4, D = (u, v, a, b, c) => ellipse(x + u * s, y + v * s, a * s, b * s, c), f = () => { D(7, 18.6, 2.2, 1.2, P0); D(13, 18.6, 2.2, 1.2, P0); D(10, 13.4, 6, 5.6, F1); D(10, 9, 5.8, 5.4, F1); D(10, 15, 3.8, 3.4, F3); D(10, 6.4, 6.4, 4.6, GR1); D(10, 9.6, 4.8, 3.4, F1); poly([[x + 13 * s, y + 12 * s], [x + 18 * s, y + 13 * s], [x + 14 * s, y + 15 * s]], GR1); for (const u of [7.6, 12.4]) { D(u, 8.8, 1.5, 1.5, WEISS); D(u - 0.6, 8.9, 0.8, 0.8, SCHWARZ); D(u, 7.6, 1.8, 0.6, F1); } D(10, 11, 2.1, 1.9, P1); D(9.5, 10.4, 0.8, 0.7, P2); D(4.4, 14, 2.3, 2.3, P1); D(15.6, 14, 2.3, 2.3, P1); D(10, 13.4, 1.5, 0.35, F0); }; umriss(f); for (const [i, j] of [[6, 5], [10, 3.6], [14, 5.4], [8, 4], [12.4, 4]]) D(i, j, 0.5, 0.5, GR3); }
+
+// ── Höhle wählen ──
+Szenen.auswahl = {
+  start(n) { this.n = n ?? Math.min(offenBis(), fortschritt.findIndex((e) => !(e.m & 1)) < 0 ? 0 : fortschritt.findIndex((e) => !(e.m & 1))); Ton.musik('titel'); },
+  ort: (i) => [12 + (i % 6) * 76, 30 + ((i / 6) | 0) * 59],
+  schritt() {
+    if (zurueckGetippt()) return los('titel'); const m = tonTasten(); if (m) this.msg = m;
+    const v = this.n; if (E.n('l')) this.n = (v + 23) % 24; if (E.n('r')) this.n = (v + 1) % 24; if (E.n('u')) this.n = (v + 18) % 24; if (E.n('d')) this.n = (v + 6) % 24; if (this.n !== v) Ton.fxAb('zahl');
+    let tun = T > 8 && (E.n('F') || E.n('start')); if (E.zeiger) for (let i = 0; i < 24; i++) { const [x, y] = this.ort(i); if (drin([x - 2, y - 2, 76, 58], E.zeiger)) { if (this.n === i) tun = true; this.n = i; Ton.fxAb('zahl'); } } if (E.zeiger && drin([360, 280, 120, 40], E.zeiger)) tun = true;
+    if (tun) { if (this.n > offenBis()) Ton.fxAb('zu'); else { Ton.fxAb('wahl'); los('spiel', { nr: this.n, art: 'einzel' }); } }
+  },
+  male() {
+    grund((this.n / 6) | 0); mittig('HÖHLE WÄHLEN', 14, Y2); const zu = offenBis();
+    for (let i = 0; i < 24; i++) { const h = HOEHLEN[i], [x, y] = this.ort(i), n = h.b > 24 ? 2 : 3, a = i === this.n, w = h.b * n, hh = h.h * n; rect(x - 1, y - 1, 74, 47, a ? (blink(3) ? Y3 : Y1) : SCHWARZ); if (a) rect(x - 2, y - 2, 76, 49, blink(3) ? Y3 : Y1); rect(x, y, 72, 45, SCHWARZ); miniKarte(h, x + ((72 - w) >> 1), y + ((45 - hh) >> 1), n, i > zu); if (i > zu) { rect(x + 31, y + 18, 10, 9, Y0); box(x + 33, y + 12, 6, 8, Y0); } else for (let k = 0; k < 4; k++) { const e = fortschritt[i].m >> k & 1; if (e || k) this.zeichen(x + 40 + k * 8, y + 38, k, e); } }
+    const h = HOEHLEN[this.n], e = fortschritt[this.n]; tafel(8, 266, 464, 48); text(`${this.n + 1}. ${h.name}`, 18, 274, WEISS); text(this.n > zu ? 'Noch verschlossen. Schaff erst eine andere.' : GEGENDEN[h.gegend].text, 18, 286, G5); if (this.n <= zu) text(`Kunststück: ${KUNST[h.kunst.was](h.kunst)}`, 18, 298, e.m & 8 ? Y2 : G4); if (e.p) text(String(e.p), 460 - String(e.p).length * 8, 274, Y2);
+  },
+  zeichen(x, y, k, an) { const c = an ? [GR2, FARBEN[0].kristall[2], Y2, R2][k] : G2; rect(x - 1, y - 1, 7, 7, SCHWARZ); if (k === 0) { px(x, y + 2, c); px(x + 1, y + 3, c); px(x + 2, y + 4, c); px(x + 3, y + 3, c); px(x + 4, y + 2, c); px(x + 5, y + 1, c); } else if (k === 1) { rect(x + 1, y, 3, 5, c); rect(x, y + 1, 5, 3, c); } else if (k === 2) { line(x + 3, y, x + 1, y + 2, c); line(x + 1, y + 2, x + 3, y + 2, c); line(x + 3, y + 2, x + 1, y + 4, c); } else { rect(x + 2, y, 1, 5, c); rect(x, y + 2, 5, 1, c); px(x + 1, y + 1, c); px(x + 3, y + 1, c); px(x + 1, y + 3, c); px(x + 3, y + 3, c); } },
+};
+
+// ── Einstellungen ──
+Szenen.einst = {
+  start(zurueck = 'titel') { this.w = 0; this.z = zurueck; },
+  liste() { const j = (b) => (b ? 'AN' : 'AUS'), ein = (f) => { f(); merkEinstellung(); }, L = [
+    ['TEMPO: ' + GRADE[S.grad].name, (s = 1) => ein(() => { S.grad = (S.grad + 3 + (s || 1)) % 3; })], ['RUHIGER MODUS: ' + j(S.ruhig), () => ein(() => { S.ruhig = !S.ruhig; })],
+    ['TON: ' + j(Ton.an), () => Ton.schalte('an')], ['LEISER MODUS: ' + j(Ton.psst), () => Ton.schalte('psst')], ['BILDZEILEN: ' + j(S.crt), () => ein(() => { S.crt = !S.crt; })], ['VOLLBILD', () => vollbild()]]; return L.map(([a, f]) => [a, () => f(1), f]); },
+  schritt() { if (zurueckGetippt()) return los(this.z); menueSchritt(this, this.liste(), 100, 80, 300, 22); },
+  male() { grund(1); mittig('EINSTELLUNGEN', 36, Y2, 2); menueMalen(this, this.liste(), 100, 80, 22); const t = [GRADE[S.grad].text + '.', 'Ohne Lampenuhr, mit Rückgängig. Gilt für Höhle wählen und Werkstatt.', '', 'Für alle, bei denen nebenan jemand schläft.', 'Feine dunkle Linien wie bei einem alten Bildschirm.', ''][this.w]; umbruch(t, 52).forEach((z, i) => mittig(z, 228 + i * 12, G5)); fuss('ZURÜCK'); },
+};
+
+// ── Anleitung: vier Seiten mit den echten Kacheln ──
+Szenen.hilfe = {
+  start() { this.s = 0; }, SEITEN: 4,
+  schritt() { if (zurueckGetippt()) return los('titel'); if (E.n('r') || E.n('d') || (T > 8 && E.weiter())) { Ton.fxAb('zahl'); if (++this.s >= this.SEITEN) { if (E.n('r') || E.n('d')) this.s = 0; else return los('titel'); } } if (E.n('l') || E.n('u')) { this.s = (this.s + 3) % 4; Ton.fxAb('zahl'); } },
+  male() {
+    const g = this.s; grund(g); const zeile = (y, k, t, c = WEISS) => { if (typeof k === 'function') k(30, y); else if (k) stempel(k, 30, y); umbruch(t, 49).forEach((z, i) => text(z, 62, y + 2 + i * 10, i ? G5 : c)); }; mittig(['GRABEN UND SAMMELN', 'HOLZ, WASSER, PILZE', 'WER HIER SONST NOCH WOHNT', 'TASTEN'][g], 18, Y2, 2); const t = T >> 2;
+    if (g === 0) {
+      zeile(46, (x, y) => bodo(x, y, { art: 'grab', t: T * 0.15 }), 'Bodo gräbt sich durch Erde. Fallen kann er nicht, nur Angst davor haben.'); zeile(76, kristallKachel(0, T % 90 < 12 ? 1 : 0), 'Sammle genug Kristalle, dann öffnet sich der Ausgang. Fallende fängt Bodo auf.'); zeile(106, (x, y) => stempel(steinKachel(3), x + (blink(4) ? Math.round(Math.sin(T * 1.6)) : 0), y), 'Verliert ein Stein seinen Halt, wackelt er einen Takt. Dann fällt er. Auf Rundem rollt er weg, links vor rechts.'); zeile(146, (x, y) => { bodo(x, y, { art: 'traegt' }); }, 'Ein ruhender Stein über Bodo liegt auf dem Helm. Erst wenn Bodo weggeht, kommt er ins Wackeln.'); zeile(186, (x, y) => bodo(x, y, { art: 'schieb', t: T * 0.1 }), 'Zur Seite schieben: erst stemmen, dann rückt der Stein. Ein Stein, zwei Takte.'); zeile(216, ausgangKachel(0, 1, blink(3)), 'Drei Abzeichen je Höhle: alle Kristalle, flink sein, Kunststück.'); zeile(246, (x, y) => bodo(x, y, { art: 'zu', t: T * 0.2 }), 'Und wenn oben etwas wackelt: Augen zu. Hilft nicht, beruhigt aber.');
+    } else if (g === 1) {
+      zeile(48, balkenKachel(0), 'Stützbalken aufheben: einfach hingehen. Setzen: Balkentaste, dann weitergehen. Er bleibt, wo Bodo stand.'); zeile(88, balkenKachel(7), 'Ohne Last hält er ewig. Mit Last vierzehn Takte, dann bricht er. Ein geknackter Balken ist nichts mehr wert.'); zeile(128, fassKachel(2), 'Fässer fallen und rollen wie Steine. Im Wasser steigen sie auf und nehmen mit, was auf ihnen liegt.'); zeile(168, pumpeKachel((T >> 4) & 1), 'Grundwasser steigt Zeile um Zeile. Gegen die Pumpe laufen senkt es um eine. Unter Wasser reicht die Luft für vierzehn Takte.'); zeile(218, pilzKachel(1, 3), 'Pilze: Drei Nachbarn um ein freies Feld, dort wächst einer. Zwei oder drei Nachbarn, er bleibt. Sonst vergeht er. Bodo kann sie essen.');
+    } else if (g === 2) {
+      zeile(52, asselKachel(2, t), 'Assel: läuft geradeaus, kehrt am Hindernis um. Trifft sie ein Stein, rollt sie sich dreißig Takte lang ein und ist selbst einer.'); zeile(100, schneckeKachel(2, T >> 4), 'Schnecke: tut nichts, frisst aber Pilze weg. Auf ihrem Haus hält jeder Stein.'); zeile(136, flederKachel(blink(6) ? 1 : 0, t), 'Fledermaus: hängt und schläft, bis jemand genau unter ihr steht. Dann stürzt sie herab und fliegt langsam zurück.'); zeile(184, olmKachel(2, T >> 3, 1), 'Olm: blind, hört alles. Er kriecht zum letzten Geräusch, also dorthin, wo zuletzt ein Stein aufschlug oder geschoben wurde.'); zeile(232, kristallKachel(3), 'Fällt ein Stein auf den Olm, lässt er einen Kristall zurück. Außer der Schnecke soll Bodo niemanden berühren.');
+    } else {
+      const Z = [['LAUFEN, GRABEN', 'PFEILE / WASD', 'STICK, STEUERKREUZ'], ['NUR GRABEN, STEHEN BLEIBEN', 'LEERTASTE + RICHTUNG', 'A + RICHTUNG'], ['BALKEN STEHEN LASSEN', 'E, DANN RICHTUNG', 'X, DANN RICHTUNG'], ['NEU ANFANGEN', 'R', 'LB'], ['ZURÜCKNEHMEN (RUHIG)', 'RÜCKTASTE ODER U', 'B'], ['PAUSE / AUFHÖREN', 'P / ESC', 'START / SELECT'], ['TON / LEISE', '7 / 8', ''], ['BILDZEILEN / VOLLBILD', '9 / 0', '']];
+      text('TASTATUR', 236, 46, Y2); text('GAMEPAD', 236, 55, G4); Z.forEach(([a, b, c], i) => { const y = 68 + i * 22; text(a, 16, y, WEISS); text(b, 236, y, Y2); text(c, 236, y + 9, G4); }); text('Am Handy: Steuerkreuz links, Knöpfe rechts.', 16, 252, G5); text('Im ruhigen Modus gibt es keine Uhr, dafür Rückgängig.', 16, 264, G5);
+    }
+    fuss('ZURÜCK'); schatten(`${g + 1}/4  WEITER →`, W - 120, H - 20, G5);
+  },
+};
+
+// ── Bestenliste ──
+Szenen.best = {
+  start(neu = -1) { this.neu = neu; }, schritt() { if (T > 8 && (E.weiter() || E.n('esc'))) los('titel'); },
+  male() { grund(3); mittig('WER AM MEISTEN GEFUNDEN HAT', 30, Y2, 2); bestenliste.forEach((e, i) => { const y = 72 + i * 20, c = i === this.neu ? (blink(3) ? WEISS : Y2) : i < 3 ? Y3 : G5; text(`${String(i + 1).padStart(2)}.`, 90, y, c); text(e.n, 126, y, c); text(String(e.p).padStart(7, ' '), 250, y, c); text(e.h ? `HÖHLE ${e.h}` : '', 324, y, G4); text(e.h ? GRADE[e.g]?.name || '' : '', 396, y, G4); }); fuss('ZURÜCK'); },
+};
+
+// ─── Die Werkstatt: eigene Höhlen bauen ──────────────────────────────────────
+// Die Karte liegt auf der Leinwand, die Knöpfe daneben sind echtes HTML: groß genug für Kinderfinger, vorlesbar, kopierbar.
+// Fremder Text kommt nur über ausText() herein und nur über textContent wieder heraus.
+const WERKZEUG = [['.', 'Erde'], [' ', 'Gang (radieren)'], ['#', 'Fels'], ['O', 'Stein'], ['*', 'Kristall'], ['@', 'Bodo'], ['X', 'Ausgang'], ['H', 'Balken'], ['U', 'Fass'], ['P', 'Pumpe'], ['T', 'Pilz'], ['>', 'Assel'], [')', 'Schnecke'], ['W', 'Fledermaus'], ['S', 'Olm']];
+const DREHT = { '>': '>v<^', ')': ')(' };                               // noch einmal antippen: andere Richtung
+const PLAETZE = 40, GROESSEN = [[24, 15, 'Normal: ein Bild'], [32, 20, 'Groß'], [40, 24, 'Riesig'], [40, 15, 'Lang'], [16, 12, 'Klein']];
+const leereKarte = (b, h) => { const k = []; for (let y = 0; y < h; y++) for (let x = 0; x < b; x++) k.push(!x || !y || x === b - 1 || y === h - 1 ? '#' : '.'); k[b + 1] = '@'; k[(h - 1) * b - 2] = 'X'; return k.join(''); };
+const neuerEntwurf = (b = 24, h = 15) => ({ name: 'Meine Höhle', gegend: 0, b, h, karte: leereKarte(b, h), ziel: 5, zeit: 600, balken: 0, wasser: null, loesung: '' });
+// Auch der eigene Speicher wird nicht blind geglaubt
+function saeubern(o) {
+  if (!o || typeof o !== 'object') return null; const z = (v, a, b, d) => (Number.isFinite(v) ? clamp(Math.round(v), a, b) : d), b = z(o.b, GRENZE.bMin, GRENZE.bMax, 0), h = z(o.h, GRENZE.hMin, GRENZE.hMax, 0);
+  if (!b || !h || typeof o.karte !== 'string' || o.karte.length !== b * h || [...o.karte].some((c) => !ZEICHEN[c])) return null;
+  const w = Array.isArray(o.wasser) && o.wasser.length === 3 && o.wasser.every(Number.isFinite) ? [z(o.wasser[0], 2, h, h), z(o.wasser[1], 0, GRENZE.takt, 12), z(o.wasser[2], 2, h, 2)] : null; if (w && w[2] > w[0]) w[2] = w[0];
+  const H = { name: typeof o.name === 'string' && NAME_OK.test(o.name) ? o.name : 'Ohne Namen', gegend: z(o.gegend, 0, 3, 0), b, h, karte: o.karte, ziel: z(o.ziel, 1, 999, 1), zeit: z(o.zeit, GRENZE.zeitMin, GRENZE.zeitMax, 600), balken: z(o.balken, 0, GRENZE.balken, 0), wasser: w, loesung: '' };
+  if (typeof o.loesung === 'string' && o.loesung.length < GRENZE.text && /^(\d{0,4}[.lrudLRUDabce])*$/.test(o.loesung)) H.loesung = o.loesung; return H;
+}
+// Eine zufällige, aber brauchbare Höhle als Anfang
+function wuerfelHoehle(h, r = Math.random) {
+  const k = []; for (let y = 0; y < h.h; y++) for (let x = 0; x < h.b; x++) { const q = r(); k.push(!x || !y || x === h.b - 1 || y === h.h - 1 ? '#' : q < 0.13 ? 'O' : q < 0.19 ? '*' : q < 0.25 ? ' ' : q < 0.27 ? '#' : '.'); }
+  k[h.b + 1] = '@'; k[h.b + 2] = '.'; k[2 * h.b + 1] = '.'; k[2 * h.b + 2] = '.'; k[(h.h - 1) * h.b - 2] = 'X'; k[(h.h - 1) * h.b - 3] = '.'; k[(h.h - 2) * h.b - 2] = '.'; const n = k.filter((c) => c === '*').length; if (!n) k[3 * h.b + 5] = '*'; return { karte: k.join(''), ziel: Math.max(1, Math.floor(n * 0.6)) };
+}
+function stempelZ(c, x, y, n) { if (n === K) return stempel(c, x, y); for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const f = c.d[(((j * K / n) | 0) + c.rand) * c.n + ((i * K / n) | 0) + c.rand]; if (f !== NIX) px(x + i, y + j, f); } }
+
+let entwurf = saeubern(Speicher.lies('entwurf', null)) || neuerEntwurf();
+let regal = (() => { const l = Speicher.lies('regal', []); return Array.isArray(l) ? l.map(saeubern).filter(Boolean).slice(0, PLAETZE) : []; })();
+let regalPlatz = -1;                                                    // Platz, von dem der Entwurf stammt
+
+Szenen.werkstatt = {
+  start(o = {}) {
+    Ton.musik('titel'); this.wz ??= '.'; this.fuellen = false; this.lupe = 1; this.kx = this.ky = 0; this.cx ??= 1; this.cy ??= 1; this.tasten = false; this.rueck = []; this.mal = null; this.msg = null; this.takte = 0;
+    if (o.loesung !== undefined) { entwurf.loesung = o.loesung; this.merke(); } this.pruefen(); this.bank(true);
+  },
+  weg() { this.bank(false); },
+  merke() { Speicher.schreib('entwurf', entwurf); },
+  pruefen() { this.p = pruefe(entwurf); this.leiste && this.leiste(); },
+  aendern(f) { this.rueck.push(JSON.stringify(entwurf)); if (this.rueck.length > 60) this.rueck.shift(); f(entwurf); entwurf.loesung = ''; this.merke(); this.pruefen(); },
+  zurueck() { const s = this.rueck.pop(); if (!s) { Ton.fxAb('zu'); return; } entwurf = saeubern(JSON.parse(s)) || entwurf; Ton.fxAb('zurueck'); this.merke(); this.pruefen(); },
+  mass() { const g = Math.max(4, Math.min(Math.floor(W / entwurf.b), Math.floor(H / entwurf.h))), z = this.lupe > 1 ? Math.min(40, g * 2) : g, bw = entwurf.b * z, bh = entwurf.h * z; this.kx = bw <= W ? (bw - W) / 2 : clamp(this.kx, 0, bw - W); this.ky = bh <= H ? (bh - H) / 2 : clamp(this.ky, 0, bh - H); return z; },
+  feldBei(x, y) { const z = this.mass(), c = Math.floor((x + this.kx) / z), r = Math.floor((y + this.ky) / z); return c >= 0 && r >= 0 && c < entwurf.b && r < entwurf.h ? [c, r] : null; },
+  setzen(x, y) {   // ein Feld malen; Bodo gibt es nur einmal, der Rand bleibt Fels (oder wird Ausgang)
+    const h = entwurf, i = y * h.b + x, rand = !x || !y || x === h.b - 1 || y === h.h - 1, c = this.wz; if (rand && c !== '#' && c !== 'X') return false; if (h.karte[i] === c) return false;
+    const k = [...h.karte]; if (c === '@') k.forEach((q, j) => { if (q === '@') k[j] = '.'; }); k[i] = c; h.karte = k.join(''); return true;
+  },
+  flaeche(x, y) { const h = entwurf, von = h.karte[y * h.b + x], c = this.wz; if (von === c || c === '@') return this.setzen(x, y); const k = [...h.karte], Q = [y * h.b + x]; let n = 0; while (Q.length) { const i = Q.pop(), X = i % h.b, Y = (i / h.b) | 0; if (k[i] !== von || !X || !Y || X === h.b - 1 || Y === h.h - 1) continue; k[i] = c; n++; Q.push(i - 1, i + 1, i - h.b, i + h.b); } h.karte = k.join(''); return n > 0; },
+  // Zeiger auf der Leinwand: 'an', 'zieh', 'ab'
+  zeig(was, x, y, e) {
+    if (this.blatt) return; if (was === 'ab') { if (this.mal && this.mal.neu) { this.merke(); this.pruefen(); } this.mal = null; return; }
+    if (this.hand || (e && (e.button === 1 || e.button === 2))) { if (was === 'an') this.mal = { hand: true, x, y }; if (this.mal && this.mal.hand) { this.kx -= x - this.mal.x; this.ky -= y - this.mal.y; this.mal.x = x; this.mal.y = y; } return; }
+    const f = this.feldBei(x, y); if (!f) return; this.tasten = false; [this.cx, this.cy] = f;
+    if (was === 'an') { const vor = JSON.stringify(entwurf), neu = this.fuellen ? this.flaeche(...f) : this.setzen(...f); this.mal = { f, neu, vor }; if (neu) { this.gemalt(vor); Ton.fxAb('mal', this.wz); } return; }
+    if (!this.mal || this.mal.hand || this.fuellen) return; const [a, b] = this.mal.f, n = Math.max(Math.abs(f[0] - a), Math.abs(f[1] - b)); let neu = false; for (let i = 1; i <= n; i++) neu = this.setzen(Math.round(a + (f[0] - a) * i / n), Math.round(b + (f[1] - b) * i / n)) || neu; this.mal.f = f; if (neu) { if (!this.mal.neu) this.gemalt(this.mal.vor); this.mal.neu = true; Ton.fxAb('mal', this.wz); }
+  },
+  gemalt(vor) { this.rueck.push(vor); if (this.rueck.length > 60) this.rueck.shift(); entwurf.loesung = ''; },
+  waehle(c) { const d = DREHT[c]; if (d && d.includes(this.wz)) this.wz = d[(d.indexOf(this.wz) + 1) % d.length]; else this.wz = c; this.hand = false; Ton.fxAb('klick'); this.leiste(); },
+  probieren() { this.pruefen(); if (this.p.fehler.length) { Ton.fxAb('zu'); this.melde(this.p.fehler[0]); return; } this.merke(); los('spiel', { art: 'probe', hoehle: { ...entwurf, tipp: 'Schaffst du deine eigene Höhle? Erst dann gilt sie als lösbar.' } }); },
+  melde(s) { this.msg = [s, 220]; if (this.leiste) this.leiste(); },
+  schritt() {
+    const m = tonTasten(); if (m) this.melde(m); if (this.msg && --this.msg[1] <= 0) this.msg = null; if (this.blatt) { if (E.n('esc')) this.blattZu(); return; } if (E.n('esc')) { this.merke(); return los('titel'); }
+    this.takte++; const d = E.richtung(); if (d) { this.halt = (this.halt || 0) + 1; if (this.halt === 1 || (this.halt > 14 && this.halt % 4 === 0)) { this.tasten = true; this.cx = clamp(this.cx + DX[d], 0, entwurf.b - 1); this.cy = clamp(this.cy + DY[d], 0, entwurf.h - 1); const z = this.mass(); if (this.lupe > 1) { this.kx = this.cx * z - W / 2; this.ky = this.cy * z - H / 2; } if (E.h('F')) this.stift(); } } else this.halt = 0;
+    if (E.n('F')) this.stift(); if (E.n('zurueck')) this.zurueck(); if (E.n('start')) return this.probieren(); if (E.n('wz') || E.tipp.includes('+')) this.waehle(WERKZEUG[(WERKZEUG.findIndex(([c]) => c === this.wz || DREHT[c]?.includes(this.wz)) + 1) % WERKZEUG.length][0]); if (E.n('z')) this.waehle(WERKZEUG.find(([c]) => c === this.wz || DREHT[c]?.includes(this.wz))[0]);
+  },
+  stift() { const vor = JSON.stringify(entwurf); if (this.fuellen ? this.flaeche(this.cx, this.cy) : this.setzen(this.cx, this.cy)) { this.gemalt(vor); Ton.fxAb('mal', this.wz); this.merke(); this.pruefen(); } },
+  male() {
+    leer(); const h = entwurf, z = this.mass(), g = h.gegend, b = h.b, w = neueWelt(h, {}), X0 = -Math.round(this.kx), Y0 = -Math.round(this.ky);
+    for (let y = Math.max(0, Math.floor(-Y0 / z)); y < h.h && y * z + Y0 < H; y++) for (let x = Math.max(0, Math.floor(-X0 / z)); x < b && x * z + X0 < W; x++) {
+      const i = y * b + x, c = w.typ[i], X = X0 + x * z, Y = Y0 + y * z, hv = hasch(x, y, 5), T = w.typ, kant = (j, r) => (r ? 0 : c === FELS ? T[j] !== FELS : T[j] !== ERDE && T[j] !== FELS);
+      if (c === ERDE || c === FELS) { const m = (kant(i - 1, !x) ? 1 : 0) | (kant(i + 1, x === b - 1) ? 2 : 0) | (kant(i - b, !y) ? 4 : 0) | (kant(i + b, y === h.h - 1) ? 8 : 0), v = hv < 0.55 ? 0 : hv < 0.75 ? 1 : hv < 0.9 ? 2 : 3; stempelZ(c === ERDE ? erdKachel(g, v, m) : felsKachel(g, v, m), X, Y, z); }
+      else { stempelZ(gangKachel(g, 0), X, Y, z); const q = c === AUSGANG ? ausgangKachel(g, 0, 0) : c === PILZ ? pilzKachel((x + y) % 3, 3) : c === BODO ? bodoKachel() : dingKachel(w, i, g, 60); if (q) stempelZ(q, X, Y, z); }
+      if (y >= w.pegel) for (let j = 0; j < z; j++) for (let i2 = 0; i2 < z; i2++) { const q = (Y + j) * W + X + i2; if (Y + j >= 0 && Y + j < H && X + i2 >= 0 && X + i2 < W) fb[q] = (c === ERDE || c === FELS ? FEUCHTTAB : NASSTAB)[fb[q]]; }
+      if (z >= 12) { rect(X + z - 1, Y, 1, z, FARBEN[g].gang[0]); rect(X, Y + z - 1, z, 1, FARBEN[g].gang[0]); }
+    }
+    if (h.wasser) { const y = Y0 + h.wasser[2] * z; for (let x = 0; x < W; x += 8) rect(x + ((T >> 3) & 7), y, 4, 1, W3); }
+    const X = X0 + this.cx * z, Y = Y0 + this.cy * z; box(X - 1, Y - 1, z + 1, z + 1, blink(3) ? WEISS : Y2); box(X - 2, Y - 2, z + 3, z + 3, SCHWARZ);
+    if (!this.dom) { rect(0, H - 14, W, 14, SCHWARZ); text(this.stand()[0], 6, H - 11, WEISS); }
+  },
+  stand() { if (this.msg) return [this.msg[0], 'info']; const { fehler, hinweise } = this.p; if (fehler.length) return [fehler[0], 'schlecht']; if (entwurf.loesung) return ['Lösbar! Du hast es selbst bewiesen.', 'gut']; return [hinweise[0] || 'Sieht gut aus. Jetzt selbst ausprobieren.', 'info']; },
+
+  // ── HTML-Teil ──
+  bank(an) {
+    const el = document.getElementById('bank'); document.body.classList.toggle('werkstatt', an); this.dom = !!el; if (!el) return; if (!an) { this.blattZu(); return; }
+    if (!this.gebaut) { this.gebaut = true; this.bauen(el); } this.leiste();
+  },
+  bauen(el) {
+    const mach = (t, o = {}, ...k) => { const e = document.createElement(t); for (const q in o) if (q.startsWith('on')) e.addEventListener(q.slice(2), o[q]); else if (q === 'text') e.textContent = o[q]; else if (q === 'class') e.className = o[q]; else e.setAttribute(q, o[q]); e.append(...k); return e; }; this.mach = mach;
+    const knopf = (t, f, c = '', titel = '') => mach('button', { type: 'button', class: c, text: t, title: titel || t, onclick: () => { Ton.init(); f(); } }); this.knopf = knopf;
+    this.wzEl = mach('div', { class: 'wz', role: 'group', 'aria-label': 'Werkzeuge' }); this.wzKn = WERKZEUG.map(([c, n]) => { const cv = mach('canvas', { width: K, height: K }), b = mach('button', { type: 'button', title: n, 'aria-label': n, onclick: () => { Ton.init(); this.waehle(c); } }, cv); this.wzEl.append(b); return [c, b, cv]; });
+    this.wzName = mach('div', { class: 'wzname' }); this.standEl = mach('div', { class: 'stand', role: 'status' }); this.fuellKn = knopf('Fläche füllen', () => { this.fuellen = !this.fuellen; this.hand = false; this.leiste(); }); this.lupeKn = knopf('Lupe', () => { this.lupe = this.lupe > 1 ? 1 : 2; if (this.lupe > 1) { const z = this.mass(); this.kx = this.cx * z - W / 2; this.ky = this.cy * z - H / 2; } else this.hand = false; this.leiste(); }); this.handKn = knopf('Verschieben', () => { this.hand = !this.hand; this.leiste(); });
+    el.append(mach('div', { class: 'oben' }, knopf('▶ Ausprobieren', () => this.probieren(), 'los'), knopf('↶ Zurück', () => this.zurueck())), this.standEl, this.wzEl, this.wzName,
+      mach('div', { class: 'reihe' }, this.fuellKn, this.lupeKn, this.handKn), mach('div', { class: 'reihe' }, knopf('Einstellen', () => this.blattEinstellen()), knopf('Meine Höhlen', () => this.blattRegal()), knopf('Speichern', () => this.speichern())), mach('div', { class: 'reihe' }, knopf('Weitergeben', () => this.blattWeiter()), knopf('Einlesen', () => this.blattLesen()), knopf('Neu', () => this.blattNeu())), mach('div', { class: 'reihe' }, knopf('Zum Titelbild', () => { this.merke(); los('titel'); })));
+    this.blattEl = document.getElementById('blatt');
+  },
+  leiste() {
+    if (!this.dom || !this.gebaut) return; const g = entwurf.gegend; for (const [c, b, cv] of this.wzKn) { const an = c === this.wz || DREHT[c]?.includes(this.wz), z = an ? this.wz : c; b.classList.toggle('an', !!an && !this.hand); const [t, r = 0] = ZEICHEN[z], w = { b: 1, typ: [t], z: [r], u: [0], m: [0], laut: -1 }; aufCanvas(cv, t === ERDE ? erdKachel(g, 0, 15) : t === FELS ? felsKachel(g, 1, 15) : t === LEER ? gangKachel(g, 1) : t === AUSGANG ? ausgangKachel(g, 1, 0) : t === PILZ ? pilzKachel(1, 3) : t === BODO ? bodoKachel() : dingKachel(w, 0, g, 60), g); }
+    const n = WERKZEUG.find(([c]) => c === this.wz || DREHT[c]?.includes(this.wz)); this.wzName.textContent = this.hand ? 'Karte verschieben' : n[1] + (DREHT[n[0]] ? ' (noch mal antippen: drehen)' : ''); const [s, k] = this.stand(); this.standEl.textContent = s; this.standEl.className = 'stand ' + k;
+    this.fuellKn.classList.toggle('an', this.fuellen); this.lupeKn.classList.toggle('an', this.lupe > 1); this.handKn.classList.toggle('an', !!this.hand); this.handKn.disabled = this.lupe < 2;
+  },
+  blattAuf(titel, ...k) { this.blatt = true; this.blattEl.replaceChildren(this.mach('h2', { text: titel }), ...k); this.blattEl.hidden = false; }, blattZu() { this.blatt = false; if (this.blattEl) { this.blattEl.hidden = true; this.blattEl.replaceChildren(); } this.leiste && this.leiste(); },
+  fussreihe(...k) { return this.mach('div', { class: 'reihe' }, ...k, this.knopf('Schließen', () => this.blattZu())); },
+  blattEinstellen() {
+    const h = entwurf, m = this.mach, zahl = (v, a, b) => m('input', { type: 'number', min: a, max: b, value: v, inputmode: 'numeric' }), wahl = (L, v) => { const s = m('select'); L.forEach(([w, t]) => { const o = m('option', { value: w, text: t }); if (String(w) === String(v)) o.selected = true; s.append(o); }); return s; }, feld = (t, e) => m('label', {}, m('span', { text: t }), e);
+    const name = m('input', { type: 'text', maxlength: GRENZE.name, value: h.name }), geg = wahl(GEGENDEN.map((q, i) => [i, q.name]), h.gegend), ziel = zahl(h.ziel, 1, 999), sek = zahl(h.zeit, GRENZE.zeitMin, GRENZE.zeitMax), bal = zahl(h.balken, 0, 9), wa = wahl([[0, 'kein Wasser'], [1, 'steigt langsam'], [2, 'steigt schnell'], [3, 'steht still']], !h.wasser ? 0 : !h.wasser[1] ? 3 : h.wasser[1] > 12 ? 1 : 2), ws = zahl(h.wasser ? h.h - h.wasser[0] : 2, 0, h.h - 2), wo = zahl(h.wasser ? h.h - h.wasser[2] : h.h - 4, 0, h.h - 2), gr = wahl(GROESSEN.map(([b, q, t]) => [b + 'x' + q, `${t} (${b} × ${q})`]).concat(GROESSEN.some(([b, q]) => b === h.b && q === h.h) ? [] : [[h.b + 'x' + h.h, `${h.b} × ${h.h}`]]), h.b + 'x' + h.h), info = m('p', { class: 'klein', text: `In der Höhle liegen ${zaehle(h.karte, '*')} Kristalle. Lampenöl zählt in Schritten.` });
+    this.blattAuf('Einstellen', feld('Name', name), feld('Aussehen', geg), feld('Kristalle zum Öffnen', ziel), feld('Lampenöl (Schritte)', sek), feld('Balken im Gepäck', bal), feld('Grundwasser', wa), feld('Wasserhöhe am Anfang (Zeilen)', ws), feld('Höchster Stand (Zeilen)', wo), feld('Größe', gr), info, this.fussreihe(this.knopf('Übernehmen', () => {
+      if (!NAME_OK.test(name.value.trim())) { info.textContent = 'Im Namen gehen nur Buchstaben, Ziffern und einfache Satzzeichen.'; info.className = 'klein rot'; return; }
+      const i = (e, a, b, d) => { const v = Math.round(+e.value); return Number.isFinite(v) ? clamp(v, a, b) : d; }, l = h.loesung, vor = JSON.stringify([h.karte, h.ziel, h.zeit, h.balken, h.wasser]);
+      this.aendern((q) => { q.name = name.value.trim(); q.gegend = +geg.value; q.ziel = i(ziel, 1, 999, q.ziel); q.zeit = i(sek, GRENZE.zeitMin, GRENZE.zeitMax, q.zeit); q.balken = i(bal, 0, 9, 0); const [b, hh] = gr.value.split('x').map(Number); if (b !== q.b || hh !== q.h) groesse(q, b, hh); const start = clamp(q.h - i(ws, 0, q.h - 2, 2), 2, q.h), oben = Math.min(start, clamp(q.h - i(wo, 0, q.h - 2, 2), 2, q.h)), art = +wa.value; q.wasser = art ? [start, art === 3 ? 0 : art === 1 ? 18 : 8, art === 3 ? start : oben] : null; });
+      if (vor === JSON.stringify([entwurf.karte, entwurf.ziel, entwurf.zeit, entwurf.balken, entwurf.wasser])) { entwurf.loesung = l; this.merke(); } this.blattZu();
+    }, 'los')));
+  },
+  speichern() { const k = JSON.parse(JSON.stringify(entwurf)); let platz = regal.findIndex((q) => q.name === k.name); if (platz < 0) { if (regal.length >= PLAETZE) { this.melde('Das Regal ist voll. Lösch erst eine alte Höhle.'); return; } platz = regal.length; } regal[platz] = k; regalPlatz = platz; this.melde(Speicher.schreib('regal', regal) ? `„${k.name}“ liegt im Regal.` : 'Der Browser lässt mich hier nichts speichern. Gib sie als Text weiter.'); Ton.fxAb('balken'); },
+  blattRegal() {
+    const m = this.mach, L = m('div', { class: 'liste' }), bauen = () => { L.replaceChildren(); if (!regal.length) L.append(m('p', { text: 'Noch leer. „Speichern“ legt die Höhle hier ab.' })); regal.forEach((h, i) => { let sicher = false; const weg = this.knopf('Löschen', () => { if (!sicher) { sicher = true; weg.textContent = 'Wirklich?'; return; } regal.splice(i, 1); Speicher.schreib('regal', regal); bauen(); }); L.append(m('div', { class: 'eintrag' }, m('b', { text: h.name }), m('span', { text: h.loesung ? ' ✓ lösbar' : ' noch unbewiesen' }), this.knopf('Öffnen', () => { this.laden(h); this.blattZu(); }), weg)); }); }; bauen();
+    const v = m('select', { 'aria-label': 'Vorlage' }); HOEHLEN.forEach((h, i) => v.append(m('option', { value: i, text: `${i + 1}. ${h.name}` }))); this.blattAuf('Meine Höhlen', L, m('p', { class: 'klein', text: 'Oder eine aus dem Spiel als Vorlage nehmen und umbauen:' }), m('div', { class: 'reihe' }, v, this.knopf('Als Vorlage', () => { const h = HOEHLEN[+v.value]; this.laden({ ...h, name: ('Umbau ' + h.name).slice(0, GRENZE.name).trim(), loesung: '' }); this.blattZu(); })), this.fussreihe());
+  },
+  laden(h) { this.rueck.push(JSON.stringify(entwurf)); entwurf = saeubern(h) || entwurf; this.cx = this.cy = 1; this.merke(); this.pruefen(); },
+  blattNeu() { this.blattAuf('Neue Höhle', this.mach('p', { text: 'Die jetzige verschwindet vom Tisch. Mit „Zurück“ kommt sie wieder.' }), this.mach('div', { class: 'reihe' }, this.knopf('Nur Erde', () => { this.laden(neuerEntwurf(entwurf.b, entwurf.h)); this.blattZu(); }), this.knopf('Würfeln', () => { this.laden({ ...neuerEntwurf(entwurf.b, entwurf.h), gegend: entwurf.gegend, ...wuerfelHoehle(entwurf), name: 'Gewürfelt' }); this.blattZu(); }, 'los')), this.fussreihe()); },
+  blattWeiter() {
+    const m = this.mach; if (this.p.fehler.length) { this.blattAuf('Weitergeben', m('p', { class: 'rot', text: 'So geht es noch nicht: ' + this.p.fehler[0] }), this.fussreihe()); return; }
+    const t = alsText(entwurf), a = m('textarea', { readonly: '', rows: 6, spellcheck: 'false', 'aria-label': 'Höhlentext' }), info = m('p', { class: 'klein', text: entwurf.loesung ? 'Deine Lösung ist als Beweis dabei. Wer die Höhle einliest, sieht: Sie ist lösbar.' : 'Achtung: Du hast sie noch nicht selbst geschafft. Sie geht als „noch unbewiesen“ auf die Reise.' }); a.value = t;
+    this.blattAuf('Weitergeben', m('p', { text: 'Dieser Text ist die ganze Höhle. Kopieren und verschicken.' }), a, info, this.fussreihe(this.knopf('Kopieren', async () => { let ok = false; try { await navigator.clipboard.writeText(t); ok = true; } catch { a.focus(); a.select(); try { ok = document.execCommand('copy'); } catch { /* dann von Hand */ } } info.textContent = ok ? 'Kopiert.' : 'Bitte den markierten Text von Hand kopieren.'; }, 'los'), this.knopf('Als Datei', () => { const u = URL.createObjectURL(new Blob([t + '\n'], { type: 'text/plain' })), l = m('a', { href: u, download: entwurf.name.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.maulheld.txt' }); l.click(); setTimeout(() => URL.revokeObjectURL(u), 2000); info.textContent = 'Die Datei liegt bei deinen Downloads.'; })));
+  },
+  blattLesen() {
+    const m = this.mach, a = m('textarea', { rows: 6, spellcheck: 'false', placeholder: 'Höhlentext hier einfügen', 'aria-label': 'Höhlentext' }), info = m('p', { class: 'klein', text: 'Der Text wird erst geprüft und dann geöffnet.' }), datei = m('input', { type: 'file', accept: '.txt,text/plain', 'aria-label': 'Datei wählen', onchange: async () => { const f = datei.files[0]; if (!f) return; if (f.size > GRENZE.text * 2) { info.textContent = 'Die Datei ist viel zu groß.'; info.className = 'klein rot'; return; } a.value = await f.text(); } });
+    this.blattAuf('Einlesen', a, datei, info, this.fussreihe(this.knopf('Prüfen und öffnen', () => { const r = ausText(a.value); if (r.fehler) { info.textContent = r.fehler; info.className = 'klein rot'; Ton.fxAb('zu'); return; } this.laden(r.hoehle); Ton.fxAb('offen'); this.blattZu(); this.melde(r.hoehle.loesung ? `„${r.hoehle.name}“ ist da. Die Lösung wurde nachgespielt: lösbar.` : `„${r.hoehle.name}“ ist da. Ob sie lösbar ist, weiß noch keiner.`); }, 'los')));
+  },
+};
+function groesse(q, b, h) { const alt = q.karte, B = q.b, H1_ = q.h, neu = [...leereKarte(b, h)].map((c) => (c === '@' || c === 'X' ? '.' : c)); for (let y = 1; y < Math.min(h, H1_) - 1; y++) for (let x = 1; x < Math.min(b, B) - 1; x++) neu[y * b + x] = alt[y * B + x]; if (!neu.includes('@')) neu[b + 1] = '@'; if (!neu.includes('X')) neu[(h - 1) * b - 2] = 'X'; q.b = b; q.h = h; q.karte = neu.join(''); }
+const bodoKachel = () => kachel('bodo', () => bodo(0, 0, { art: 'steht' }), K + 4, 2);
+function aufCanvas(cv, c, g) { const x = cv.getContext('2d'), d = x.createImageData(K, K), u = new Uint32Array(d.data.buffer); for (let j = 0; j < K; j++) for (let i = 0; i < K; i++) { const f = c.d[(j + c.rand) * c.n + i + c.rand]; u[j * K + i] = LUT[f === NIX ? FARBEN[g].gang[1] : f]; } x.putImageData(d, 0, 0); }
+
+// ─── Das Spiel ───────────────────────────────────────────────────────────────
+// Takt für Takt den Spielkern füttern, dazwischen gleiten, dazu Klänge, Krümel und Bodos Gesicht.
+const TOD = {
+  stein: ['DAS WAR KEIN HUT.', 'ER HATTE GEWACKELT. DU HAST ES GESEHEN.', 'STEINE HABEN IMMER VORFAHRT.'], assel: ['VIERZEHN FÜSSE, ALLE KALT.', 'ASSELN WEICHEN NICHT AUS.'],
+  fleder: ['SIE HATTE GERADE SO SCHÖN GESCHLAFEN.', 'NICHT DRUNTER STEHEN BLEIBEN.'], olm: ['DER OLM WOLLTE NUR HÖREN, WER DA IST.', 'DU WARST ZU LAUT.'], luft: ['VIERZEHN TAKTE SIND KÜRZER, ALS MAN DENKT.'], lampe: ['DAS LAMPENÖL IST ALLE.'],
+};
+const HELM_ALLE = 10000, RUECK_MAX = 160;
+const alleKristalle = (h) => zaehle(h.karte, '*');
+const punkteFuer = (w, h, G, ruhig, neu) => (w.punkte + (ruhig || !w.zeit ? 0 : Math.floor((w.zeit - w.t) / 2)) + neu * 250) * (ruhig ? 1 : G.mal);
+const abzeichenFuer = (w, h, ruhig) => 1 | (w.kristalle >= alleKristalle(h) ? 2 : 0) | (!ruhig && h.par && w.t <= h.par ? 4 : 0) | (h.kunst && kunstOk(h.kunst, w) ? 8 : 0);
+
+Szenen.spiel = {
+  start({ nr = null, art = 'einzel', hoehle = null, demo = null } = {}) {
+    this.nr = nr; this.art = art; this.h = hoehle || HOEHLEN[nr]; this.ruhig = S.ruhig && art !== 'reise'; this.G = GRADE[S.grad]; this.demo = demo; this.pause = null; this.g = this.h.gegend; this.msg = null; this.balkenGesehen = false;
+    Ton.musik(STUECK[this.g]); this.neu(true); document.body.classList.toggle('ruhig', this.ruhig);
+  },
+  weg() { document.body.classList.remove('ruhig'); },
+  neu(erst) { this.w = neueWelt(this.h, { ohneUhr: this.ruhig, zeitfaktor: this.G.zeit }); this.v = neuesBild(this.w); this.sub = 0; this.phase = erst ? 'karte' : 'lauf'; this.pt = 0; this.rueck = []; this.spur = []; this.wunsch = 0; this.wGrab = false; this.bereit = false; this.frost = true; this.still = 0; this.letzte = 0; this.bilanz = null; kamera(this.w, this.v, 1, true); },
+  fokusWeg() { if (this.phase === 'lauf' && !this.demo && !this.pause && !this.frost) this.pause = { w: 0 }; },
+  pauseListe() {
+    const r = this.art === 'reise'; return [['WEITER', () => { this.pause = null; }], [r ? 'NEU ANFANGEN (KOSTET EINEN HELM)' : 'NEU ANFANGEN', () => { this.pause = null; this.neustart(); }], ['TON: ' + (Ton.an ? 'AN' : 'AUS'), () => Ton.schalte('an')], ['LEISER MODUS: ' + (Ton.psst ? 'AN' : 'AUS'), () => Ton.schalte('psst')], [r ? 'AUFHÖREN (REISE BLEIBT GESPEICHERT)' : this.art === 'probe' ? 'ZURÜCK IN DIE WERKSTATT' : 'AUFHÖREN', () => this.raus()]];
+  },
+  raus() { if (this.art === 'probe') los('werkstatt', { zurueck: true }); else if (this.art === 'reise') { if (this.phase === 'tot' && this.helmWeg()) return; los('titel'); } else los('auswahl', this.nr); },
+  neustart() { if (this.art === 'reise' && this.w.t > 0 && this.w.status === 'spiel') { if (this.helmWeg()) return; } this.neu(false); Ton.fxAb('zahl'); },
+  helmWeg() { reise.helme--; if (reise.helme < 1) { const r = reise; reise = null; merkReise(); los('vorbei', { punkte: r.punkte, hoehle: r.nr + 1, grad: r.grad }); return true; } merkReise(); return false; },
+  zurueck() {   // einen Schritt von Bodo zurücknehmen, samt allem, was die Höhle seitdem getan hat
+    if (!this.ruhig || !this.rueck.length) { Ton.fxAb('zu'); return; } let q; do { q = this.rueck.pop(); this.spur.pop(); } while (this.rueck.length && !q.e);
+    const ky = this.v.ky, kx = this.v.kx; this.w = q.w; this.w.m.fill(0); this.v = neuesBild(this.w); this.v.kx = kx; this.v.ky = ky; this.phase = 'lauf'; this.frost = true; this.sub = 0; this.wunsch = 0; this.bereit = false; Ton.fxAb('zurueck');
+  },
+  schritt() {
+    this.pt++; const m = tonTasten(); if (m) this.msg = [m, 70]; if (this.msg && --this.msg[1] <= 0) this.msg = null;
+    if (this.demo) return this.demoSchritt();
+    if (this.pause) { if (E.n('pause') || E.n('esc')) { this.pause = null; return; } menueSchritt(this.pause, this.pauseListe(), 120, 128, 300, 18); return; }
+    kruemelTakt(this.v);
+    if (this.phase === 'karte') { if (E.n('esc')) return this.raus(); if (this.pt > 12 && (E.weiter() || E.richtung())) { this.phase = 'lauf'; E.neu = {}; } return; }
+    if (this.phase === 'tot') {
+      if (E.n('zurueck') && this.ruhig) return this.zurueck(); if (E.n('esc') && this.pt > 20) return this.raus();
+      if (this.pt > 26 && (E.weiter() || E.n('neu'))) { if (this.art === 'reise' && this.helmWeg()) return; this.neu(false); } return;
+    }
+    if (this.phase === 'sieg') { if (this.pt === 55) this.abrechnen(); if (this.pt > 75 && (E.weiter() || E.n('esc'))) this.fertig(); return; }
+    if (E.n('pause') || E.n('esc')) { this.pause = { w: 0 }; Ton.fxAb('klick'); return; }
+    if (E.n('neu')) return this.neustart(); if (E.n('zurueck')) return this.zurueck();
+    if (E.n('z')) { if (this.w.balken > 0) { this.bereit = !this.bereit; Ton.fxAb('klick'); } else { Ton.fxAb('zu'); this.msg = ['KEIN BALKEN DABEI', 50]; } }
+    for (const [k, d] of [['l', 1], ['r', 2], ['u', 3], ['d', 4]]) if (E.n(k)) { this.wunsch = d; this.wGrab = E.h('F'); }
+    this.still++; const d = E.richtung() || this.wunsch; if (d) this.still = 0;
+    if (this.frost) { if (!d) return; this.frost = false; this.sub = this.G.takt; } else this.sub++;
+    if (this.sub < this.G.takt) return; this.sub = 0;
+    const grab = E.richtung() ? E.h('F') : this.wGrab, e = !d ? 0 : grab ? 4 + d : this.bereit && this.w.balken > 0 ? 8 + d : d; this.wunsch = 0; this.takt(e);
+  },
+  takt(e) {
+    const w = this.w; if (this.ruhig) { this.rueck.push({ w: kopie(w), e }); if (this.rueck.length > RUECK_MAX) this.rueck.shift(); }
+    const n = w.zahl.gesetzt; schritt(w, e); this.spur.push(e); this.letzte = e; if (w.zahl.gesetzt > n) this.bereit = false; bildTakt(w, this.v); this.ereignisse();
+    if (w.status !== 'spiel') { this.phase = w.status === 'tot' ? 'tot' : 'sieg'; this.pt = 0; if (w.status === 'gewonnen') { Ton.stille(); Ton.fxAb('raus'); } else this.spruch = TOD[w.grund][w.t % TOD[w.grund].length]; }
+    else if (w.zeit && !this.demo) { const rest = w.zeit - w.t; if (rest < 60 && rest % 6 === 0) Ton.fxAb('lampe'); }
+  },
+  ereignisse() {
+    const w = this.w, v = this.v, b = w.b, F = FARBEN[this.g], da = new Set(); for (const [was, i, x] of w.ev) {
+      if (was === 'grab') kruemel(v, i, b, 5, F.erde); if (was === 'kristall') kruemel(v, i, b, 9, F.kristall, { g: 0.03 }); if (was === 'schub') kruemel(v, i, b, 3, [G3, G4]); if (was === 'plumps' && x !== KRISTALL) { kruemel(v, i, b, 5, [G3, G4, G5], { vy: -0.8 }); v.ruck = Math.min(4, v.ruck + 2); }
+      if (was === 'bricht') kruemel(v, i, b, 14, [H1, H2, H3, H4]); if (was === 'pilz' || was === 'mampf') kruemel(v, i, b, 6, [T1, T2, T3]); if (was === 'getroffen') kruemel(v, i, b, 10, x === ASSEL ? [H1, H3] : x === FLEDER ? [G2, G3, R0] : [P1, P2]); if (was === 'pumpe') kruemel(v, i, b, 8, [W2, W3, W4]);
+      if (was === 'knarrt') kruemel(v, i, b, 3, [H2, H3], { vy: 0.2 }); if (was === 'blubb') kruemel(v, i, b, 2, [W4], { g: -0.05, vy: -0.4 });
+      const k = was + (was === 'plumps' ? x : ''); if (da.has(k)) continue; da.add(k); Ton.fxAb(was, was === 'kristall' ? w.kristalle - 1 : x);
+    }
+  },
+  pose() {
+    const w = this.w, t = T, i = w.p, b = w.b, d = w.m[i], basis = { blick: w.blick, t: t * 0.22 };
+    if (w.status === 'tot') return { ...basis, art: this.pt < 10 && w.grund === 'stein' ? 'zu' : 'um', t: this.pt * 0.5 };
+    if (w.status === 'gewonnen') return this.pt > 30 ? null : { ...basis, art: 'jubel', t: t * 0.3 };
+    const ev = (n) => w.ev.some((e) => e[0] === n); if (nass(w, i)) return { ...basis, art: 'taucht' };
+    if (!this.frost && (w.stemm || ev('schub'))) return { ...basis, art: 'schieb' };
+    if (d && !this.frost && this.phase === 'lauf') return { ...basis, art: d === 3 ? 'hoch' : d === 4 ? 'runter' : ev('grab') ? 'grab' : 'geht' };
+    if (!this.frost && this.letzte > 4 && this.letzte < 9 && ev('grab')) return { ...basis, art: 'grab' };
+    // Was ist über ihm los?
+    for (let k = i - b, n = 0; k > b && n < 6; k -= b, n++) { const c = w.typ[k]; if (c === LEER) continue; if (LOSE[c] && c !== KRISTALL && w.z[k] !== RUHT && w.z[k] !== STEIGT) return { ...basis, art: 'zu' }; if (n === 0 && LOSE[c]) return { ...basis, art: 'traegt', blinzel: t % 100 < 5 }; break; }
+    // Und unter ihm? Ab drei Feldern freier Tiefe ist es ein Schacht.
+    let tief = 0; for (let k = i + b; w.typ[k] === LEER && !nass(w, k) && tief < 9; k += b) tief++; for (const s of [-1, 1]) if (w.typ[i + s] === LEER) { let n = 0; for (let k = i + s; w.typ[k] === LEER && !nass(w, k) && n < 9; k += b) n++; tief = Math.max(tief, n - 1); }
+    if (tief >= 3) return { ...basis, art: 'knie' };
+    if (this.still > 700) return { ...basis, art: 'sitzt', t: t * 0.12 }; if (this.still > 260 && (t >> 7) & 1) return { ...basis, art: 'denkt', t: t * 0.1 };
+    return { ...basis, art: 'steht', blinzel: t % 110 < 5, schau: Math.round(Math.sin(t * 0.03)) };
+  },
+  abrechnen() {
+    const { w, h } = this, bits = abzeichenFuer(w, h, this.ruhig); let neu = 0; if (this.art !== 'probe') { const e = fortschritt[this.nr]; for (const k of [2, 4, 8]) if (bits & k && !(e.m & k)) neu++; const p = punkteFuer(w, h, this.G, this.ruhig, [2, 4, 8].filter((k) => bits & k).length); this.bilanz = { bits, neu, p }; e.m |= bits; e.p = Math.max(e.p, p); Speicher.schreib('hoehlen', fortschritt); if (this.art === 'reise') { const a = Math.floor(reise.punkte / HELM_ALLE); reise.punkte += p; const plus = Math.floor(reise.punkte / HELM_ALLE) - a; if (plus > 0) { reise.helme = Math.min(9, reise.helme + plus); this.bilanz.helm = true; } reise.nr++; if (reise.nr < HOEHLEN.length) merkReise(); else Speicher.schreib('reise', null); } }
+    else { const f = packen(this.spur), ok = loest(h, f); this.bilanz = { bits, neu: 0, p: 0, ok }; if (ok) h.loesung = f; }
+    if (bits > 1) Ton.fxAb('stern');
+  },
+  fertig() {
+    if (this.art === 'probe') return los('werkstatt', { zurueck: true, loesung: this.bilanz.ok ? this.h.loesung : '' });
+    if (this.art === 'reise') { if (reise.nr >= HOEHLEN.length) { const r = reise; reise = null; merkReise(); return los('ende', { punkte: r.punkte, grad: r.grad }); } return los('spiel', { nr: reise.nr, art: 'reise' }); }
+    if (this.nr === HOEHLEN.length - 1) return los('ende', null); los('auswahl', Math.min(offenBis(), this.nr + 1));
+  },
+  demoSchritt() { if (T > 5 && (E.weiter() || E.n('esc') || E.tipp.length || E.richtung())) return los('titel'); kruemelTakt(this.v); if (this.phase === 'karte') { this.phase = 'lauf'; this.frost = false; } if (this.phase !== 'lauf') { if (this.pt > 90) los('titel'); return; } if (++this.sub < 8) return; this.sub = 0; if (!this.demo.length) return los('titel'); this.takt(this.demo.shift()); },
+
+  male() {
+    leer(); const w = this.w, f = this.phase === 'lauf' ? (this.frost ? 1 : clamp((this.sub + 1) / (this.demo ? 8 : this.G.takt), 0, 1)) : 1; kamera(w, this.v, f);
+    maleWelt(w, this.v, f, { g: this.g, t: this.pause ? 0 : T, bodo: this.pose() }); this.leiste();
+    if (this.demo) { if (blink()) mittig('VORFÜHRUNG', 30, Y2); if (T > 40) mittig(TOUCH ? 'ANTIPPEN' : 'TASTE DRÜCKEN', H - 14, WEISS); return; }
+    if (this.phase === 'karte') this.karte(); else if (this.frost && this.phase === 'lauf' && !this.pause && w.t > 0 && blink(4)) { rect(150, H - 18, 180, 13, SCHWARZ); mittig('DIE HÖHLE WARTET', H - 15, Y3); }
+    if (this.phase === 'tot' && this.pt > 18) this.todTafel(); if (this.phase === 'sieg' && this.bilanz) this.siegTafel();
+    if (this.msg) { const n = this.msg[0].length * 8 + 16; rect((W - n) / 2, 26, n, 14, SCHWARZ); mittig(this.msg[0], 29, Y2); }
+    if (this.pause) { tafel(100, 92, 280, 134); mittig('PAUSE', 104, Y2); menueMalen(this.pause, this.pauseListe().map((q) => [q[0].length > 28 ? q[0].slice(0, 13).trim() + (q[0].includes('HELM') ? ' (−1 HELM)' : '') : q[0]]), 128, 128, 18); }
+  },
+  leiste() {
+    const w = this.w, G = FARBEN[this.g]; rect(0, 0, W, KOPF, SCHWARZ); rect(0, KOPF - 1, W, 1, G.fels[0]); const auf = w.kristalle >= w.ziel;
+    poly([[8, 3], [13, 7], [11, 15], [5, 15], [3, 7]], G.kristall[1]); poly([[8, 5], [11, 8], [8, 12], [5, 8]], G.kristall[3]); text(`${String(w.kristalle).padStart(2, '0')}/${String(w.ziel).padStart(2, '0')}`, 18, 6, auf ? (blink(4) ? WEISS : GR3) : WEISS);
+    let x = 70; if (w.zeit) { const r = clamp((w.zeit - w.t) / w.zeit, 0, 1), knapp = w.zeit - w.t < 60; disc(x + 3, 9, 4, G2); disc(x + 3, 9, 3, knapp && blink(3) ? R1 : Y3); rect(x + 11, 6, 72, 7, G1); rect(x + 12, 7, Math.round(70 * r), 5, knapp ? R1 : Y1); rect(x + 12, 7, Math.round(70 * r), 1, knapp ? R2 : Y3); } else text('OHNE UHR', x, 6, T2);
+    x = 164; if (w.balken || this.h.karte.includes('H')) { const a = this.bereit && blink(3); if (this.bereit) box(x - 3, 2, 33, 16, a ? Y3 : Y1); rect(x, 4, 12, 3, H3); rect(x + 4, 7, 4, 9, H2); text('×' + w.balken, x + 14, 6, w.balken ? WEISS : G3); }
+    x = 206; if (nass(w, w.p)) { const n = clamp(w.luft, 0, REGEL.luft); for (let i = 0; i < 7; i++) disc(x + 4 + i * 9, 9, 3.4, i * 2 < n ? (n < 5 && blink(2) ? R2 : W3) : W0); } else if (w.zeit && this.art === 'einzel' && this.h.par) text(`${w.t}/${this.h.par}`, x, 6, w.t <= this.h.par ? G5 : G3); else if (!w.zeit) text(`${w.t}`, x, 6, G3);
+    const name = this.h.name, nx = W - 6 - (this.art === 'reise' && !this.demo ? 0 : name.length * 8); if (this.art === 'reise' && !this.demo) { for (let i = 0; i < Math.min(9, reise.helme); i++) { const X = 290 + i * 13; ellipse(X, 11, 5, 5, Y1); rect(X - 6, 12, 13, 5, SCHWARZ); rect(X - 6, 11, 13, 2, Y2); px(X - 2, 8, Y3); } const s = String(reise.punkte + (this.bilanz ? 0 : w.punkte * this.G.mal)).padStart(6, '0'); text(s, W - 6 - s.length * 8, 6, Y3); } else text(name, nx, 6, G4);
+  },
+  karte() {
+    const h = this.h, tip = umbruch(h.tipp || 'Eine selbst gebaute Höhle. Viel Glück.', 44), kn = h.kunst ? 'Kunststück: ' + KUNST[h.kunst.was](h.kunst) : '', y = 88, hh = 84 + tip.length * 11 + (kn ? 14 : 0); tafel(44, y, 392, hh); mittig(this.nr === null ? 'SELBST GEBAUT' : `HÖHLE ${this.nr + 1} · ${GEGENDEN[h.gegend].name}`, y + 12, G5); mittig(h.name, y + 28, Y2, h.name.length < 23 ? 2 : 1); mittig(`${h.ziel} VON ${alleKristalle(h) + zaehle(h.karte, 'S')} KRISTALLEN`, y + 50, FARBEN[h.gegend].kristall[2]); tip.forEach((z, i) => mittig(z, y + 66 + i * 11, WEISS)); if (kn) mittig(kn, y + 68 + tip.length * 11, R2); if (blink()) mittig(TOUCH ? 'STEUERKREUZ ODER ANTIPPEN' : 'LOSLAUFEN', y + hh - 12, G5);
+  },
+  todTafel() { const r = this.art === 'reise', n = Math.max(this.spruch.length * 8 + 40, 260); tafel((W - n) / 2, 122, n, 62); mittig(this.spruch, 136, WEISS); if (r) mittig(reise.helme > 1 ? `NOCH ${reise.helme - 1} ${reise.helme === 2 ? 'HELM' : 'HELME'}` : 'DAS WAR DER LETZTE HELM', 150, reise.helme > 1 ? Y2 : R2); else if (this.ruhig) mittig(TOUCH ? '↶ NIMMT DEN SCHRITT ZURÜCK' : 'RÜCKTASTE NIMMT DEN SCHRITT ZURÜCK', 150, T2); if (blink()) mittig(TOUCH ? 'ANTIPPEN: NOCH MAL' : 'LEERTASTE: NOCH MAL', 166, G5); },
+  siegTafel() {
+    const { w, h, bilanz: B } = this, t = this.pt - 55; tafel(90, 84, 300, 146); mittig(this.art === 'probe' ? (B.ok ? 'SELBST GESCHAFFT!' : 'GESCHAFFT, ABER ZU LANGSAM') : 'WIEDER AM TAGESLICHT', 98, Y2);
+    const Z = [[2, `KRISTALLE  ${w.kristalle} VON ${alleKristalle(h)}`]]; if (h.par) Z.push([4, this.ruhig ? `${w.t} SCHRITTE, OHNE UHR` : `SCHRITTE  ${w.t}, FLINK BIS ${h.par}`]); if (h.kunst) Z.push([8, 'KUNSTSTÜCK']); if (this.art !== 'probe') Z.forEach(([k, s], i) => { if (t < i * 9) return; const y = 120 + i * 18, an = B.bits & k; Szenen.auswahl.zeichen(112, y + 1, Math.log2(k), an); schatten(s, 126, y, an ? WEISS : G4); if (an) schatten('✦', 366, y, Y2); });
+    else umbruch(B.ok ? 'Damit ist bewiesen, dass sie lösbar ist. Deine Lösung reist beim Weitergeben mit.' : 'So viel Lampenöl gibt die Höhle nicht her. Stell in der Werkstatt mehr Zeit ein.', 32).forEach((z, i) => mittig(z, 124 + i * 12, WEISS));
+    if (this.art !== 'probe' && t > 24) mittig(`${B.p} PUNKTE`, 180, Y3); if (B.helm && t > 30 && blink(3)) mittig('EIN HELM DAZU!', 194, GR3); if (t > 20 && blink()) mittig(TOUCH ? 'ANTIPPEN' : 'LEERTASTE', 212, G5);
+  },
+};
+Szenen.demo = { start() { const [nr, f] = DEMO[(this.k = ((this.k ?? -1) + 1) % DEMO.length)]; szene = Szenen.spiel; szene.start({ nr, art: 'einzel', demo: auspacken(f) }); }, schritt() {}, male() {} };
+
+// ── Letzter Helm: Eintrag in die Bestenliste ──
+Szenen.vorbei = {
+  start(r) { this.r = r; Ton.musik('abspann'); this.rein = bestenliste.length < 10 || r.punkte > bestenliste[bestenliste.length - 1].p; this.n = [...(Speicher.lies('name', '') + '').toUpperCase().replace(/[^A-ZÄÖÜ0-9 ]/g, '').slice(0, 8)]; this.c = this.n.length; },
+  A: 'ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÜ0123456789 ',
+  schritt() {
+    if (T < 25) return; if (!this.rein) { if (E.weiter() || E.n('esc')) los('best'); return; }
+    for (const k of E.tipp) { if (k === 'Backspace') { this.n.pop(); this.getippt = true; } else if (k === 'Enter') return this.fertig(); else if (/^[a-zäöü0-9 ]$/i.test(k) && this.n.length < 8) { this.n.push(k.toUpperCase()); this.getippt = true; } } if (E.tipp.length) return;
+    const A = this.A, l = this.n.length - 1; if (E.n('u') || E.n('d')) { if (l < 0) this.n.push('A'); else this.n[l] = A[(A.indexOf(this.n[l]) + (E.n('u') ? 1 : A.length - 1)) % A.length]; Ton.fxAb('zahl'); } if (E.n('r') && this.n.length < 8) this.n.push('A'); if (E.n('l')) this.n.pop(); if (E.n('start') || E.n('klick')) this.fertig();
+  },
+  fertig() { const n = this.n.join('').trim() || 'BODO', e = { n, p: this.r.punkte, h: Math.min(24, this.r.hoehle), g: this.r.grad }; Speicher.schreib('name', n); bestenliste = [...bestenliste, e].sort((a, b) => b.p - a.p).slice(0, 10); Speicher.schreib('best', bestenliste); los('best', bestenliste.indexOf(e)); },
+  male() { grund(2); mittig(this.r.hoehle > 24 ? 'ALLE 24. WIRKLICH ALLE.' : `BIS HÖHLE ${this.r.hoehle}. IMMERHIN.`, 60, WEISS, 2); mittig(`${this.r.punkte} PUNKTE`, 92, Y2, 2); bodo(200, 112, { s: 4, art: 'sitzt', t: T * 0.1, blinzel: T % 80 < 5 }); if (this.rein) { mittig('WIE HEISST DU?', 212, G5); const s = this.n.join(''); text(s + (blink() ? '█' : ' '), W / 2 - 64, 230, Y3, 2); mittig('TIPPEN ODER PFEILE HOCH/RUNTER, DANN RETURN', 262, G4); } else if (blink()) mittig(TOUCH ? 'ANTIPPEN' : 'LEERTASTE', 230, G5); },
+};
+
+// ─── Abspann ─────────────────────────────────────────────────────────────────
+// Abends im Wurzelkeller. Alle warten darauf, dass er erzählt.
+const ENDTEXT = [[60, 'edda', 'UND? WIE WAR ES DA UNTEN?'], [260, 'bodo', '. . .'], [420, 'bodo', 'ACH.'], [560, 'bodo', 'GANZ SCHÖN DUNKEL.'], [760, 'edda', 'UND SONST?'], [920, 'bodo', 'ICH HATTE ANGST.'], [1120, '', 'NIEMAND HAT GELACHT.'], [1290, 'edda', 'SETZ DICH. ES GIBT SUPPE.']];
+const ABSPANN = [['MAULHELD', ''], ['IDEE UND RICHTUNG', 'OLIVER WISSMANN'], ['CODE, BILD UND KLANG', 'ASTRA'], ['24 HÖHLEN NACHGERECHNET', 'EIN SEHR GEDULDIGER LÖSER'], ['PILZREGELN', 'NACH JOHN CONWAY'], ['STEINE', 'FALLEN VON ALLEIN'], ['', 'DIE NÄCHSTE HÖHLE BAUST DU.']];
+Szenen.ende = {
+  start(r) { this.r = r; this.t = 0; this.ph = 0; Ton.musik('abspann'); },
+  schritt() {
+    this.t++; const w = E.weiter() || E.n('esc'); if (this.ph === 0) { if ((w && this.t > 30) || this.t > 1520) { this.ph = 1; this.t = 0; } else if (ENDTEXT.some(([a]) => a === this.t)) Ton.fxAb('klick'); }
+    else if ((w && this.t > 30) || this.t > ABSPANN.length * 170 + 200) { if (this.r) los('vorbei', { punkte: this.r.punkte, hoehle: 25, grad: this.r.grad }); else los('titel'); }
+  },
+  male() { if (this.ph) this.rolle(); else this.keller(); },
+  keller() {
+    grund(0); const t = this.t, F = FARBEN[0]; for (let i = 0; i < 7; i++) line(30 + i * 70, 12, 20 + i * 70 + fest(i) * 40, 40 + fest(i + 5) * 40, F.erde[3]);
+    for (let j = -60; j < 60; j++) for (let i = -110; i < 110; i++) { const d = Math.sqrt(i * i * 0.35 + j * j) + BAYER[((j & 3) << 2) + (i & 3)]; if (d < 50 + Math.sin(t * 0.06) * 2) px(240 + i, 92 + j, F.gang[2]); }
+    rect(238, 12, 2, 66, G2); disc(239, 84, 8, SCHWARZ); disc(239, 84, 6.4, Y1); disc(239, 84, 4.4, Y3);
+    rect(0, 244, W, 76, F.erde[0]); rect(0, 244, W, 2, F.erde[2]); bodo(118, 156, { s: 4, art: t > 1290 ? 'sitzt' : 'steht', t: t * 0.1, blinzel: t % 100 < 6, schau: t < 900 ? 1 : 0 }); edda(284, 156, true); stempel(asselKachel(1, 0), 396, 224); stempel(schneckeKachel(1, t >> 5), 424, 224); stempel(olmKachel(1, t >> 5, 1), 56, 222); if (t % 260 < 200) stempel(flederKachel(0, t >> 5), 330, 12);
+    rect(92, 224, 296, 8, SCHWARZ); rect(93, 225, 294, 5, H2); rect(93, 225, 294, 1, H4); rect(120, 232, 8, 26, H1); rect(352, 232, 8, 26, H1); for (const x of [180, 300]) { ellipse(x, 222, 9, 4, SCHWARZ); ellipse(x, 221, 8, 3, R1); if (t > 1290) for (let i = 0; i < 3; i++) { const q = (t * 0.3 + i * 9) % 26; px(x - 3 + i * 3 + Math.sin(q * 0.5) * 2, 216 - q, G5); } }
+    let z = null; for (const e of ENDTEXT) if (t >= e[0]) z = e; if (z) { const s = z[2].slice(0, Math.floor((t - z[0]) / 2.5)); text(s, z[1] === 'bodo' ? 60 : z[1] === 'edda' ? 240 : 150, 280, z[1] === 'bodo' ? Y3 : z[1] === 'edda' ? GR3 : G5); }
+  },
+  rolle() { leer(); const t = this.t, i = Math.min(ABSPANN.length - 1, Math.floor(t / 170)), q = t - i * 170, [a, b] = ABSPANN[i], c = i < ABSPANN.length - 1 && (q < 10 || q > 158) ? G2 : q < 20 || (q > 146 && i < ABSPANN.length - 1) ? G4 : WEISS; if (a) mittig(a, b ? 132 : 140, b ? (c === WEISS ? G5 : c) : c === WEISS ? Y2 : c, b ? 1 : 3); if (b) mittig(b, 150, c, b.length < 26 ? 2 : 1); const x = (t * 0.7) % (W + 60) - 30; bodo(x, 262, { art: 'geht', t: t * 0.2 }); rect(0, 282, W, 1, G1); },
+};
+
+// ─── Hauptprogramm ───────────────────────────────────────────────────────────
+function vollbild() { try { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen(); } catch { /* dann eben nicht */ } }
+
+function touchEinrichten() {
+  const pad = document.getElementById('pad'); if (!pad) return; const an = () => { if (!document.body.classList.contains('touch')) { document.body.classList.add('touch'); } }; if (TOUCH) an();
+  addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') an(); }, { passive: true });
+  const kreuz = document.getElementById('kreuz'), setz = (k, da) => { if (da && !E.touch[k]) { E.neu[k] = 1; E.merke(k); } E.touch[k] = da; };
+  // Vier Richtungen nach Fingerposition; schräg gibt es im Raster nicht, die größere Auslenkung gewinnt
+  const richte = (e) => { const r = kreuz.getBoundingClientRect(), x = ((e.clientX - r.left) / r.width) * 2 - 1, y = ((e.clientY - r.top) / r.height) * 2 - 1, ax = Math.abs(x), ay = Math.abs(y), k = Math.max(ax, ay) < 0.2 ? '' : ax > ay ? (x < 0 ? 'l' : 'r') : y < 0 ? 'u' : 'd'; for (const q of 'lrud') setz(q, q === k); };
+  const frei = () => { for (const q of 'lrud') setz(q, false); };
+  kreuz.addEventListener('pointerdown', (e) => { e.preventDefault(); Ton.init(); kreuz.setPointerCapture(e.pointerId); richte(e); });
+  kreuz.addEventListener('pointermove', (e) => { if (kreuz.hasPointerCapture(e.pointerId)) richte(e); });
+  for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) kreuz.addEventListener(t, frei);
+  for (const b of pad.querySelectorAll('button')) {
+    const k = b.dataset.k; b.addEventListener('pointerdown', (e) => { e.preventDefault(); Ton.init(); if (b.dataset.t) E.tipp.push(b.dataset.t); else setz(k, true); });
+    if (k) for (const t of ['pointerup', 'pointercancel', 'pointerleave']) b.addEventListener(t, () => setz(k, false));
+  }
+  pad.addEventListener('contextmenu', (e) => e.preventDefault());
+}
+
+function tick() { E.lies(); T++; szene.schritt(); E.ende(); }
+
+function start() {
+  const cv = document.getElementById('schirm'), platz = document.getElementById('platz');
+  Schirm.init(cv); E.init(); touchEinrichten();
+  const ort = (e) => { const r = cv.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * W, ((e.clientY - r.top) / r.height) * H]; };
+  cv.addEventListener('pointerdown', (e) => { window.focus(); Ton.init(); const [x, y] = ort(e); if (szene.zeig) { e.preventDefault(); cv.setPointerCapture(e.pointerId); szene.zeig('an', x, y, e); return; } E.zeiger = { x, y }; E.neu.klick = 1; });
+  cv.addEventListener('pointermove', (e) => { if (szene.zeig && e.buttons) szene.zeig('zieh', ...ort(e), e); });
+  for (const t of ['pointerup', 'pointercancel']) cv.addEventListener(t, (e) => { if (szene.zeig) szene.zeig('ab', ...ort(e), e); });
+  cv.addEventListener('contextmenu', (e) => e.preventDefault());
+  const passen = () => Schirm.passen(platz.clientWidth, platz.clientHeight);
+  addEventListener('resize', passen); document.addEventListener('fullscreenchange', passen); if (window.ResizeObserver) new ResizeObserver(passen).observe(platz); passen();
+  los('auf');
+  // Entwickler-Hintertür: index.html#hoehle=7 öffnet Höhle 7, #szene=ende zeigt eine Szene
+  const h = new URLSearchParams(location.hash.slice(1));
+  if (h.has('hoehle')) los('spiel', { nr: clamp((+h.get('hoehle') || 1) - 1, 0, HOEHLEN.length - 1), art: 'einzel' }); else if (h.has('szene') && Szenen[h.get('szene')]) los(h.get('szene'));
+  let letzte = performance.now(), rest = 0;
+  const bild1 = (jetzt) => {
+    rest += Math.min(200, Math.max(0, jetzt - letzte)); letzte = jetzt; const dt = 1000 / HZ; let neu = false;
+    while (rest >= dt) { tick(); rest -= dt; neu = true; }
+    if (neu) { szene.male(); Schirm.zeigen(); }
+    Ton.takt(); requestAnimationFrame(bild1);
+  };
+  requestAnimationFrame(bild1);
+}
+// Für die Tests in Node: alles herausreichen statt starten
+if (globalThis.__MAUL_TEST) Object.defineProperties(globalThis.__MAUL_TEST, Object.getOwnPropertyDescriptors({ S, E, Ton, W, H, K, PAL, FONT, FARBEN, GRADE, MUSIK, FX, TOD, Szenen, LAUFTEXT, ENDTEXT, ABSPANN, HOEHLEN, GEGENDEN, KUNST, DEMO, WERKZEUG, CODE, GRENZE, GROESSEN, wsLogo, los, tick, gross, hz, kunstOk, abzeichenFuer, punkteFuer, alleKristalle, alsText, ausText, pruefe, pruefsumme, loest, saeubern, neuerEntwurf, wuerfelHoehle, groesse, neueWelt, kopie, schritt, packen, auspacken, abspielen, zaehle,
+  LEER, ERDE, FELS, STEIN, KRISTALL, AUSGANG, BALKEN, FASS, PUMPE, PILZ, ASSEL, SCHNECKE, FLEDER, OLM, KUGEL, BODO, REGEL, ZEICHEN, fb, szene: () => szene, T: () => T, get reise() { return reise; }, set reise(r) { reise = r; }, get fortschritt() { return fortschritt; }, set fortschritt(f) { fortschritt = f; }, get entwurf() { return entwurf; }, set entwurf(e) { entwurf = e; }, get regal() { return regal; }, get bestenliste() { return bestenliste; }, geloest, offenBis }));
+else start();
+
+})();
+</script>
+</body>
+</html>

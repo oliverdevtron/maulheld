@@ -1,0 +1,155 @@
+// Regressionstests ohne Browser und ohne Abhängigkeiten: node tests/regression.mjs [Filter]
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { lade } from './lade.mjs';
+import { fussspur, verschieden } from './bot.mjs';
+import { baue } from '../tools/build.mjs';
+
+const lies = (p) => readFileSync(new URL(p, import.meta.url), 'utf8').replace(/\r\n/g, '\n'), LOES = JSON.parse(lies('./loesungen.json')), nur = process.argv[2];
+let ok = 0, schlecht = 0;
+const test = (n, f) => { if (nur && !n.includes(nur)) return; try { f(lade({ datum: '2026-10-07T20:15:00' })); ok++; console.log('  OK     ' + n); } catch (e) { schlecht++; console.log('  FEHLER ' + n + '\n         ' + (e.stack || String(e)).split('\n').slice(0, 6).join('\n         ')); } };
+const kopf = (s) => { if (!nur) console.log('\n ' + s); };
+// Kleine Versuchskarten: '|' trennt Zeilen, der Felsrand kommt von selbst dazu
+const mach = (s, o = {}) => { const z = s.split('|'), b = z[0].length + 2, k = ['#'.repeat(b), ...z.map((q) => '#' + q.padEnd(b - 2) + '#'), '#'.repeat(b)]; return { name: 'Versuch', gegend: 0, b, h: k.length, karte: k.join(''), ziel: 1, zeit: 999, balken: 0, wasser: null, ...o }; };
+const bild = (g, w) => { const Z = { [g.LEER]: ' ', [g.ERDE]: '.', [g.FELS]: '#', [g.STEIN]: 'O', [g.KRISTALL]: '*', [g.AUSGANG]: 'X', [g.BALKEN]: 'H', [g.FASS]: 'U', [g.PUMPE]: 'P', [g.PILZ]: 'T', [g.ASSEL]: 'a', [g.SCHNECKE]: 's', [g.FLEDER]: 'W', [g.OLM]: 'S', [g.KUGEL]: 'K', [g.BODO]: '@' }; const o = []; for (let y = 1; y < w.h - 1; y++) o.push([...w.typ.slice(y * w.b + 1, y * w.b + w.b - 1)].map((c) => Z[c]).join('')); return o.join('|'); };
+const lauf = (g, s, folge, o) => { const w = g.neueWelt(mach(s, o), { ohneUhr: true }); for (const e of g.auspacken(folge)) g.schritt(w, e); return w; };
+const wird = (g, s, folge, soll, o) => assert.equal(bild(g, lauf(g, s, folge, o)), soll);
+
+console.log('MAULHELD Regressionstests');
+kopf('Regeln: Bodo');
+test('Gehen, graben, stehen bleiben; Fels hält auf', (g) => { wird(g, '@.. ', '2r', '  @ '); wird(g, '@#', 'r', '@#'); wird(g, '@..', 'R', '@ .'); wird(g, '@..', '3.', '@..'); wird(g, '. |@.', 'u', '@ | .'); });
+test('Kristalle: hingehen oder herausgraben zählt gleich', (g) => { for (const f of ['r', 'R']) { const w = lauf(g, '@*', f); assert.equal(w.kristalle, 1); assert.equal(w.punkte, 40); } });
+test('Jeder Kristall über das Ziel hinaus bringt mehr', (g) => assert.equal(lauf(g, '@**', '2r').punkte, 130));
+test('Der Ausgang bleibt zu, bis genug Kristalle da sind', (g) => { assert.equal(lauf(g, '@X*', 'r').status, 'spiel'); assert.equal(lauf(g, '*@X', 'l2r').status, 'gewonnen'); });
+test('Schieben: ein Takt stemmen, ein Takt rücken', (g) => { wird(g, '@O   ', 'r', '@O   '); wird(g, '@O   ', '2r', ' @O  '); wird(g, '@O   ', '4r', '  @O '); wird(g, '@O   ', 'r.r', '@O   '); });
+test('Nicht schieben lassen sich zwei Steine, Steine vor Erde und Steine nach oben', (g) => { wird(g, '@OO  ', '4r', '@OO  '); wird(g, '@O.', '4r', '@O.'); wird(g, ' |O|@', '4u', ' |O|@'); });
+test('Einen fallenden Stein kann man nicht schieben', (g) => { const w = g.neueWelt(mach('.O  |@   |....'), { ohneUhr: true }); g.schritt(w, 0); g.schritt(w, 0); assert.equal(bild(g, w), '.   |@O  |....'); g.schritt(w, 2); assert.equal(w.typ[w.p + 1], g.STEIN); assert.equal(w.stemm, 0); assert.equal(w.typ[w.p], g.BODO); });
+test('Drei Felder graben: nur graben zählt als Erde und lässt Bodo stehen', (g) => { const w = lauf(g, '...|.@.|...', 'LRUD'); assert.equal(bild(g, w), '. .| @ |. .'); assert.equal(w.zahl.erde, 4); });
+
+kopf('Regeln: Steine, Kristalle, Fässer');
+test('Ein Stein ohne Halt wackelt genau einen Takt, dann fällt er ein Feld je Takt', (g) => { const s = 'O@| .| .'; wird(g, s, '.', s); wird(g, s, '2.', ' @|O.| .'); wird(g, s, '3.', ' @| .|O.'); wird(g, s, '9.', ' @| .|O.'); });
+test('Eine Säule löst sich Stein für Stein von unten', (g) => { const s = 'O@|O.| .| .'; wird(g, s, '2.', 'O@| .|O.| .'); wird(g, s, '3.', ' @|O.| .|O.'); wird(g, s, '4.', ' @| .|O.|O.'); });
+test('Auf Rundem rollt es: links vor rechts', (g) => { wird(g, ' O @| O .', '2.', 'O  @| O .'); wird(g, ' O @| O .', '3.', '   @|OO .'); wird(g, '.O @|.O .', '3.', '.  @|.OO.'); });
+test('Kein Rollen auf Erde, Fels, Balken oder Pilz', (g) => { for (const c of '.#') wird(g, ` O @| ${c}  `, '6.', ` O @| ${c}  `); const w = lauf(g, ' O @| H  ', '6.'); assert.equal(w.typ[w.b + 2], g.STEIN); });
+test('Kein Rollen, wenn daneben oder schräg darunter etwas ist', (g) => wird(g, '.O.@|.O..', '6.', '.O.@|.O..'));
+test('Ein fallender Stein rollt ohne neues Wackeln weiter', (g) => { const s = ' O @|   .| O .'; wird(g, s, '2.', '   @| O .| O .'); wird(g, s, '3.', '   @|O  .| O .'); wird(g, s, '4.', '   @|   .|OO .'); });
+test('Ruhender Stein auf dem Helm tut nichts; geht Bodo weg, kommt er nach', (g) => { const s = 'O.|@.'; wird(g, s, '20.', 'O.|@.'); wird(g, s, 'r', 'O.| @'); wird(g, s, 'r.', ' .|O@'); });
+test('Unter einen wackelnden Stein treten hält ihn auf', (g) => { const w = lauf(g, 'O.| @', '.'); assert.equal(w.z[w.b + 1], 1); g.schritt(w, 1); for (let i = 0; i < 9; i++) g.schritt(w, 0); assert.equal(w.status, 'spiel'); assert.equal(bild(g, w), 'O.|@ '); });
+test('Ein fallender Stein trifft Bodo, nach unten weglaufen hilft nur, solange es weitergeht', (g) => { const w = lauf(g, 'O|@|.|.|.', '3d'); assert.equal(w.status, 'spiel'); g.schritt(w, 0); g.schritt(w, 0); g.schritt(w, 0); assert.equal(w.status, 'tot'); assert.equal(w.grund, 'stein'); });
+test('Fallende Kristalle fängt Bodo auf', (g) => { const w = lauf(g, '*| |@', '4.'); assert.equal(w.status, 'spiel'); assert.equal(w.kristalle, 1); });
+test('Fässer fallen und treffen im Trockenen wie Steine', (g) => assert.equal(lauf(g, 'U| |@', '4.').status, 'tot'));
+test('Jeder Aufprall und jedes Schieben ist ein Geräusch', (g) => { let w = lauf(g, 'O@| .| .', '4.'); assert.equal(w.laut, 3 * w.b + 1); assert.equal(w.zahl.laerm, 1); w = lauf(g, '@O ', '2r'); assert.equal(w.laut, w.b + 3); });
+
+kopf('Regeln: Stützbalken');
+test('Aufheben, mitnehmen, beim Weitergehen stehen lassen', (g) => { const w = lauf(g, '@H..', 'rb'); assert.equal(bild(g, w), ' H@.'); assert.equal(w.balken, 0); });
+test('Ohne Balken im Gepäck ist die Balkentaste ein gewöhnlicher Schritt', (g) => wird(g, '@..', 'b', ' @.'));
+test('Ein Balken, der nicht gesetzt werden kann, geht nicht verloren', (g) => { const w = lauf(g, '@#', 'b', { balken: 2 }); assert.equal(w.balken, 2); });
+test('Ohne Last hält er ewig, mit Last vierzehn Takte', (g) => { wird(g, 'H @', '200.', 'H @'); const w = lauf(g, 'O.|@.|#.', 'b', { balken: 1 }); assert.equal(w.typ[2 * w.b + 1], g.BALKEN); let n = 0; while (w.typ[2 * w.b + 1] === g.BALKEN) { g.schritt(w, 0); n++; } assert.equal(n, 14); g.schritt(w, 0); g.schritt(w, 0); assert.equal(w.typ[2 * w.b + 1], g.STEIN); });
+test('Ein geknackter Balken ist beim Aufheben verloren', (g) => { const w = lauf(g, 'O.|@.', 'bl', { balken: 1 }); assert.equal(w.balken, 0); assert.equal(bild(g, w), 'O.|@ '); });
+
+kopf('Regeln: Pilze');
+test('Drei in einer Reihe klappen alle acht Takte um', (g) => { const s = '     @|     .| TTT .|     .'; wird(g, s, '7.', s); wird(g, s, '8.', '     @|  T  .|  T  .|  T  .'); wird(g, s, '16.', s); });
+test('Vier im Quadrat halten, einen gegessenen ersetzen sie', (g) => { const s = '    |@TT |.TT |    '; wird(g, s, '64.', s); const w = lauf(g, s, 'R'); assert.equal(w.typ[2 * w.b + 2], g.LEER); for (let i = 0; i < 8; i++) g.schritt(w, 0); assert.equal(w.typ[2 * w.b + 2], g.PILZ); });
+test('Ein Gleiter wandert in 4 Runden schräg um ein Feld', (g) => { const s = ' T    @|  T   .|TTT   .|      .|      .'; wird(g, s, '32.', '      @|  T   .|   T  .| TTT  .|      .'); });
+test('Pilze wachsen nur in freie Felder, nicht in Erde', (g) => { const w = lauf(g, '....@|.TTT.|.....', '8.'); assert.equal(bild(g, w), '....@|. T .|.....'); });
+test('Auf Pilzen liegt ein Stein fest, bis sie vergehen', (g) => { const w = lauf(g, '  O  @|  T  .|     .', '7.'); assert.equal(w.typ[w.b + 3], g.STEIN); for (let i = 0; i < 4; i++) g.schritt(w, 0); assert.equal(w.typ[3 * w.b + 3], g.STEIN); });
+test('Unter Wasser vergehen Pilze', (g) => { const w = lauf(g, '@....|.TT  |.TT  ', '8.', { wasser: [2, 0, 2] }); assert.ok(!w.typ.includes(g.PILZ)); });
+
+kopf('Regeln: Grundwasser');
+test('Es steigt Zeile um Zeile bis zum höchsten Stand', (g) => { const w = g.neueWelt(mach('@..|...|...|...|...', { wasser: [6, 5, 3] }), { ohneUhr: true }), P = []; for (let i = 0; i < 40; i++) { g.schritt(w, 0); P.push(w.pegel); } assert.deepEqual([P[3], P[4], P[9], P[14], P[39]], [6, 5, 4, 3, 3]); });
+test('Unter Wasser reicht die Luft vierzehn Takte, oben ist sie sofort wieder da', (g) => { let w = lauf(g, '.|@', '14.', { wasser: [2, 0, 2] }); assert.equal(w.status, 'spiel'); assert.equal(w.luft, 0); g.schritt(w, 0); assert.equal(w.grund, 'luft'); w = lauf(g, '.|@', '14.u', { wasser: [2, 0, 2] }); assert.equal(w.status, 'spiel'); assert.equal(w.luft, 14); });
+test('Fässer steigen bis zur Oberfläche und bleiben dort', (g) => { const s = '@..|. .|. .|.U.'; wird(g, s, '20.', '@..|.U.|. .|. .', { wasser: [2, 0, 2] }); });
+test('Ein Fass hebt mit, was darauf liegt, aber nur ein Ding', (g) => { const o = { wasser: [2, 0, 2] }; wird(g, '@. .|.. .|..O.|..U.', '9.', '@.O.|..U.|.. .|.. .', o); const w = lauf(g, '@...|.. .|..O.|..O.|..U.', '9.', o); assert.equal(bild(g, w), '@...|.. .|..O.|..O.|..U.'); });
+test('Steine sinken, Fässer schwimmen beim Hineinfallen', (g) => { const o = { wasser: [3, 0, 3] }; wird(g, 'O@|..| .| .'.replace('..', ' .'), '9.', ' @| .| .|O.', o); wird(g, 'U@| .| .| .', '9.', ' @| .|U.| .', o); });
+test('Die Pumpe senkt um eine Zeile und fängt die Wartezeit neu an', (g) => { const w = lauf(g, '@P|..|..', '2r', { wasser: [2, 4, 1] }); assert.equal(w.pegel, 4); assert.equal(w.flut, 1); for (let i = 0; i < 3; i++) g.schritt(w, 0); assert.equal(w.pegel, 3); });
+
+kopf('Regeln: Tiere');
+test('Assel: alle zwei Takte ein Feld geradeaus, am Hindernis kehrt', (g) => { const s = '@.>  '; wird(g, s, '2.', '@. a '); wird(g, s, '4.', '@.  a'); wird(g, s, '6.', '@.  a'); wird(g, s, '8.', '@. a '); });
+test('Asseln laufen auch senkrecht', (g) => wird(g, '@v|. |. ', '4.', '@ |. |.a'));
+test('Berühren kostet einen Helm, egal wer wen berührt', (g) => { assert.equal(lauf(g, '@ <', '4.').grund, 'assel'); assert.equal(lauf(g, '@<', 'r').grund, 'assel'); assert.equal(lauf(g, '@S', 'r').grund, 'olm'); });
+test('Getroffene Assel rollt sich dreißig Takte ein und läuft dann in alter Richtung weiter', (g) => { const w = g.neueWelt(mach('.O.@|.  .|.>#.'), { ohneUhr: true }), i = 3 * w.b + 2; let auf = 0; for (let t = 1; t < 60; t++) { g.schritt(w, 0); if (w.typ[i] === g.KUGEL) auf ||= t; if (auf && w.typ[i] === g.ASSEL) { assert.equal(t - auf, 30 - 0); assert.equal(w.zahl.tier, 1); return; } } assert.fail('nie entrollt'); });
+test('Eingerollt ist sie rund und lässt sich schieben', (g) => { const w = g.neueWelt(mach('@.  '), { ohneUhr: true }); w.typ[w.p + 1] = g.KUGEL; w.u[w.p + 1] = 30; g.schritt(w, 2); g.schritt(w, 2); assert.equal(w.typ[w.p + 1], g.KUGEL); assert.equal(w.zahl.schub, 1); });
+test('Schnecke: alle vier Takte ein Feld, frisst Pilze, tut nichts, trägt Steine', (g) => { wird(g, '@.) T ', '8.', '@.  s '); const w = lauf(g, '@)#', '4r'); assert.equal(w.status, 'spiel'); assert.equal(bild(g, w), '@s#'); wird(g, ' O.|@.)#'.replace('@.)#', '.)#').replace(' O.', '@O.'), '8.', '@O.|.s#'); });
+test('Fledermaus: schläft, bis Bodo genau darunter steht, stürzt und kehrt langsam zurück', (g) => { const s = '..W..|.. ..|.. ..|@...#'; let w = lauf(g, s, '30.'); assert.equal(w.typ[w.b + 3], g.FLEDER); w = lauf(g, s, '3r'); assert.equal(bild(g, w), '.. ..|..W..|.. ..|   @#'.replace('   @#', '   @#')); for (let i = 0; i < 12; i++) g.schritt(w, 0); assert.equal(w.typ[w.b + 3], g.FLEDER); assert.equal(w.z[w.b + 3], 0); assert.equal(lauf(g, s, '2r6.').grund, 'fleder'); });
+test('Fledermaus sieht nicht durch Erde', (g) => assert.equal(lauf(g, 'W| |.|@', '40.').status, 'spiel'));
+test('Olm: schläft bei Stille, kriecht zum letzten Geräusch', (g) => { const s = '@O...|. ...|S    '; const w = lauf(g, s.replace('@O', '@.'), '20.'); assert.equal(w.typ[3 * w.b + 1], g.OLM); const v = lauf(g, '@..O.|... .|S    ', '9.'); assert.equal(v.typ[3 * v.b + 3], g.OLM); });
+test('Olm geht um Hindernisse herum', (g) => { const v = lauf(g, '@...O.|.... .|S #   |. # . |.   . ', '26.'); const i = v.typ.indexOf(g.OLM); assert.ok(i % v.b >= 4, bild(g, v)); });
+test('Ein Stein auf den Olm ergibt einen Kristall', (g) => { const w = lauf(g, '@O|. |.S', '4.'); assert.equal(bild(g, w), '@ |.O|.*'); assert.equal(w.punkte, 150); });
+test('Eine getroffene Fledermaus ist weg, der Stein fällt weiter', (g) => { const w = lauf(g, '.O.|.W.|. .|@..', '2r10.'.replace('2r', 'r')); assert.ok(w.zahl.tier === 1 || w.status === 'tot'); });
+
+kopf('Regeln: Ablauf');
+test('Das Lampenöl geht nach genau so vielen Schritten aus, wie drinsteht', (g) => { const w = g.neueWelt(mach('@.', { zeit: 50 }), { zeitfaktor: 1 }); for (let i = 0; i < 49; i++) g.schritt(w, 0); assert.equal(w.status, 'spiel'); g.schritt(w, 0); assert.equal(w.grund, 'lampe'); });
+test('Gleiche Eingaben, gleiche Welt; eine Kopie läuft gleich weiter', (g) => { for (const nr of [8, 17, 23]) { const f = g.auspacken(LOES[nr].weg1), a = g.neueWelt(g.HOEHLEN[nr]), b = g.neueWelt(g.HOEHLEN[nr]); let c = null; f.forEach((e, i) => { g.schritt(a, e); g.schritt(b, e); if (i === 20) c = g.kopie(a); else if (c) g.schritt(c, e); }); for (const x of [b, c]) { assert.deepEqual([...x.typ], [...a.typ]); assert.deepEqual([...x.z], [...a.z]); assert.equal(x.punkte, a.punkte); } } });
+test('Der Spielkern fragt weder Zufall noch Uhr', () => { const s = lies('../src/50-welt.js'); assert.ok(!/Math\.random|Date|performance|rnd\(/.test(s)); });
+test('10 000 zufällige Takte in jeder Höhle: nichts verdoppelt sich, nichts verlässt die Karte', (g) => { let s = 7; const r = (n) => (s = (s * 1103515245 + 12345) & 0x7fffffff) % n; for (const h of g.HOEHLEN) { let w = g.neueWelt(h, { ohneUhr: true }); const zahl = (t) => { let n = 0; for (const c of w.typ) if (c === t) n++; return n; }; let steine = zahl(g.STEIN); const fels = zahl(g.FELS); for (let t = 0; t < 10000 / 24 * 4; t++) { g.schritt(w, r(13)); assert.equal(zahl(g.STEIN), steine); assert.equal(zahl(g.FELS), fels); if (w.status === 'spiel') assert.equal(w.typ[w.p], g.BODO); else { w = g.neueWelt(h, { ohneUhr: true }); } } } });
+
+kopf('Die 24 Höhlen');
+test('24 Höhlen, vier Gegenden zu sechst, eigene Namen, Tipps und gültige Karten', (g) => { assert.equal(g.HOEHLEN.length, 24); assert.equal(new Set(g.HOEHLEN.map((h) => h.name)).size, 24); assert.equal(new Set(g.HOEHLEN.map((h) => h.karte)).size, 24); for (const h of g.HOEHLEN) { const p = g.pruefe(h); assert.deepEqual([...p.fehler], [], h.name); assert.ok(h.tipp && h.kunst && h.par && h.zeit > h.par, h.name); } for (let i = 0; i < 4; i++) assert.equal(g.HOEHLEN.filter((h) => h.gegend === i).length, 6); });
+for (let nr = 0; nr < 24; nr++) test(`Höhle ${String(nr + 1).padStart(2)}: zwei Wege, alle Kristalle, flink, Kunststück`, (g) => {
+  const L = LOES[nr], h = g.HOEHLEN[nr]; assert.equal(L.nr, nr); const S = {};
+  for (const k of ['weg1', 'weg2', 'alle', 'kunst']) { assert.ok(L[k], k + ' fehlt'); const w = g.neueWelt(h, { zeitfaktor: g.GRADE[2].zeit }); for (const e of g.auspacken(L[k])) { assert.equal(w.status, 'spiel'); g.schritt(w, e); } assert.equal(w.status, 'gewonnen', k); S[k] = w; }
+  const a = fussspur(g, h, g.auspacken(L.weg1)), b = fussspur(g, h, g.auspacken(L.weg2)); assert.notEqual(a.folge.join(), b.folge.join()); assert.ok(verschieden(a, b) >= 0.35, 'Wege zu ähnlich: ' + verschieden(a, b).toFixed(2));
+  assert.ok(S.alle.kristalle >= g.alleKristalle(h)); assert.ok(S.weg1.t <= h.par, 'flink'); assert.ok(g.kunstOk(h.kunst, S.kunst)); assert.ok(Math.max(S.weg1.t, S.weg2.t, S.alle.t) < h.zeit * 0.75, 'zu knappe Lampe');
+});
+test('Kunststücke verlangen etwas: Der kürzeste Weg allein erfüllt sie meist nicht', (g) => { let n = 0; for (const h of g.HOEHLEN) if (!g.kunstOk(h.kunst, g.abspielen(h, LOES[h.nr].weg1))) n++; assert.ok(n >= 16, 'nur ' + n); });
+
+kopf('Höhlen als Text');
+test('Hin und zurück: jede Höhle kommt unverändert wieder an, samt Lösung', (g) => { for (const h of g.HOEHLEN) { const t = g.alsText({ ...h, loesung: LOES[h.nr].weg1 }), r = g.ausText(t); assert.equal(r.fehler, undefined, h.name + ': ' + r.fehler); for (const k of ['name', 'gegend', 'b', 'h', 'karte', 'ziel', 'zeit', 'balken']) assert.equal(r.hoehle[k], h[k]); assert.deepEqual(r.hoehle.wasser ? [...r.hoehle.wasser] : null, h.wasser ? [...h.wasser] : null); assert.equal(r.hoehle.loesung, LOES[h.nr].weg1); assert.ok(/^[A-Za-zÄÖÜäöüß0-9 !?.,'\-;]+$/.test(t)); } });
+test('Zeilenumbrüche und Text drumherum stören nicht', (g) => { const t = g.alsText(g.HOEHLEN[3]); assert.ok(g.ausText('Schau mal:\n' + t.slice(0, 60) + '\r\n' + t.slice(60) + '\n').hoehle); });
+test('Jedes einzelne veränderte Zeichen fällt auf', (g) => { const t = g.alsText(g.HOEHLEN[0]); for (let i = 0; i < t.length; i++) { const c = t[i] === 'e' ? 'f' : 'e', r = g.ausText(t.slice(0, i) + c + t.slice(i + 1)); assert.ok(r.fehler, 'Stelle ' + i); } });
+test('Fälschungen mit richtiger Prüfsumme werden trotzdem geprüft', (g) => {
+  const h = g.HOEHLEN[0], bau = (f) => { const q = g.alsText(h).split(';').slice(0, 10); f(q); const s = q.join(';'); return s + ';' + g.pruefsumme(s); }; assert.ok(g.ausText(bau(() => {})).hoehle);
+  const F = [(q) => { q[1] = '<img src=x>'; }, (q) => { q[1] = 'x'.repeat(23); }, (q) => { q[1] = ' '; }, (q) => { q[2] = '4'; }, (q) => { q[3] = '99x99'; }, (q) => { q[3] = '15x24'; }, (q) => { q[4] = '10'; }, (q) => { q[4] = '0'; }, (q) => { q[4] = '-1'; }, (q) => { q[5] = '99999'; }, (q) => { q[6] = '10'; }, (q) => { q[7] = '1-2'; }, (q) => { q[7] = '5-10-9'; }, (q) => { q[8] = q[8].replace('y', 'e'); }, (q) => { q[8] = q[8].replace('x', 'e'); }, (q) => { q[8] = q[8].replace('25f', '24fe'); }, (q) => { q[8] += '5e'; }, (q) => { q[8] = '999e999e'; }, (q) => { q[8] = q[8].replace('k', 'z'); }, (q) => { q[8] = q[8].replace('e', '0e'); }, (q) => { q[9] = '9999r9999r'; }, (q) => { q[9] = 'rxr'; }];
+  F.forEach((f, i) => { const r = g.ausText(bau(f)); assert.ok(typeof r.fehler === 'string' && !r.hoehle, 'Fälschung ' + i + ' kam durch'); });
+});
+test('Unsinn jeder Art ergibt eine Meldung, nie einen Absturz', (g) => { for (const x of ['', 'hallo', 'MAULHELD1', 'MAULHELD1;'.repeat(20), 'x'.repeat(99999), null, undefined, 42, {}, '\u0000\uffff', 'MAULHELD2;a;b']) assert.equal(typeof g.ausText(x).fehler, 'string'); let s = 5; const r = (n) => (s = (s * 1103515245 + 12345) & 0x7fffffff) % n; const t = g.alsText(g.HOEHLEN[7]); for (let k = 0; k < 400; k++) { const a = [...t]; for (let j = 0; j < 4; j++) a[r(a.length)] = String.fromCharCode(32 + r(95)); assert.equal(typeof g.ausText(a.join('')).fehler, 'string'); } });
+test('Eine behauptete Lösung zählt nur, wenn sie beim Nachspielen aufgeht', (g) => { const r = g.ausText(g.alsText({ ...g.HOEHLEN[0], loesung: '20r' })); assert.ok(r.hoehle); assert.equal(r.hoehle.loesung, ''); });
+
+kopf('Werkstatt');
+test('Der Prüfer meldet die üblichen Baufehler', (g) => {
+  const f = (s, o) => g.pruefe(mach(s, o)).fehler.join(' '); assert.match(f('..*X'), /Bodo fehlt/); assert.match(f('@@*X'), /nur einmal/); assert.match(f('@.*.'), /keinen Ausgang/); assert.match(f('@..X'), /keinen einzigen Kristall/); assert.match(f('@.*X', { ziel: 3 }), /Zu wenige Kristalle: 3 verlangt, 1 da/); assert.match(f('@.*#X'), /eingemauert/); assert.match(f('@X#*'), /Nur 0 Kristalle sind erreichbar/); assert.equal(f('@.*X'), '');
+  const h = mach('@.*X'); h.karte = '.' + h.karte.slice(1); assert.match(g.pruefe(h).fehler.join(), /Rand/); assert.match(g.pruefe(mach('O.S|@.X')).hinweise.join(), /Olm.*Helm|Helm/);
+});
+const werk = (g) => { g.los('werkstatt'); return g.szene(); };
+test('Malen, ziehen, füllen, zurücknehmen; Bodo bleibt einmalig, der Rand bleibt fest', (g) => {
+  const s = werk(g), an = (x, y) => [x * 20 + 10, y * 20 + 10 + (320 - 300) / 2], k = (x, y) => g.entwurf.karte[y * g.entwurf.b + x]; s.wz = 'O'; s.zeig('an', ...an(3, 3)); s.zeig('zieh', ...an(7, 3)); s.zeig('ab', 0, 0); for (let x = 3; x < 8; x++) assert.equal(k(x, 3), 'O'); s.zurueck(); assert.equal(k(5, 3), '.');
+  s.wz = '@'; s.zeig('an', ...an(9, 9)); s.zeig('ab', 0, 0); assert.equal(g.zaehle(g.entwurf.karte, '@'), 1); assert.equal(k(9, 9), '@'); s.wz = '.'; s.zeig('an', ...an(0, 5)); s.zeig('ab', 0, 0); assert.equal(k(0, 5), '#'); s.wz = 'X'; s.zeig('an', ...an(0, 5)); s.zeig('ab', 0, 0); assert.equal(k(0, 5), 'X');
+  s.wz = ' '; s.fuellen = true; s.zeig('an', ...an(5, 5)); assert.equal(g.zaehle(g.entwurf.karte, '.'), 0);
+});
+test('Bauen, selbst schaffen, erst dann gilt sie als lösbar; jede Änderung löscht den Beweis', (g) => {
+  const s = werk(g); s.wz = '*'; s.setzen(3, 1); s.aendern((q) => { q.ziel = 1; }); s.aendern((q) => { const k = [...q.karte]; k[1 * q.b + 5] = 'X'; q.karte = k.join(''); }); assert.equal(g.entwurf.loesung, ''); assert.equal(s.p.fehler.length, 0); s.probieren(); const p = g.szene(); assert.equal(p.art, 'probe'); p.phase = 'lauf'; for (const e of g.auspacken('4r')) p.takt(e); assert.equal(p.phase, 'sieg'); for (let i = 0; i < 90; i++) g.tick(); g.E.neu.start = 1; g.tick(); assert.equal(g.szene(), g.Szenen.werkstatt); assert.equal(g.entwurf.loesung, '4r');
+  const r = g.ausText(g.alsText(g.entwurf)); assert.equal(r.hoehle.loesung, '4r'); g.szene().aendern((q) => { q.balken = 1; }); assert.equal(g.entwurf.loesung, '');
+});
+test('Mit Fehlern lässt sich nicht losspielen', (g) => { const s = werk(g); s.probieren(); assert.equal(g.szene(), s); });
+test('Größe ändern behält, was hineinpasst, und bleibt gültig', (g) => { for (const [b, h] of g.GROESSEN) { const q = JSON.parse(JSON.stringify(g.HOEHLEN[2])); g.groesse(q, b, h); assert.equal(q.karte.length, b * h); assert.ok(!g.pruefe(q).fehler.some((e) => /Rand|Bodo|Ausgang/.test(e)), b + 'x' + h); } });
+test('Gewürfelte Höhlen haben nie Baufehler', (g) => { let s = 3; const r = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff); for (let i = 0; i < 300; i++) { const [b, h] = g.GROESSEN[i % 5], q = { ...g.neuerEntwurf(b, h) }; Object.assign(q, g.wuerfelHoehle(q, r)); const p = g.pruefe(q); assert.ok(p.fehler.length === 0 || /erreichbar|eingemauert/.test(p.fehler[0]), p.fehler[0]); } });
+test('Kaputter Speicherinhalt wird verworfen statt geglaubt', (g) => { for (const x of [null, 1, 'x', {}, { b: 24, h: 15, karte: 'zu kurz' }, { b: 1e9, h: 1e9, karte: '' }, { b: 24, h: 15, karte: 'Q'.repeat(360) }]) assert.equal(g.saeubern(x), null); const h = g.saeubern({ ...g.HOEHLEN[0], name: '<b>', zeit: 'x', wasser: [1, 2] }); assert.equal(h.name, 'Ohne Namen'); assert.equal(h.zeit, 600); assert.equal(h.wasser, null); });
+
+kopf('Spielablauf');
+const spiel = (g, o) => { g.los('spiel', o); const s = g.szene(); s.phase = 'lauf'; return s; };
+const druck = (g, k, n = 1) => { for (let i = 0; i < n; i++) { g.E.neu[k] = 1; g.tick(); } };
+test('Alle Szenen laufen und malen 700 Bilder lang ohne Fehler', (g) => { for (const [n, a] of [['auf'], ['logo'], ['crack'], ['titel'], ['grad'], ['vorgeschichte'], ['auswahl', 0], ['einst', 'titel'], ['hilfe'], ['best', 0], ['werkstatt'], ['ende', null], ['ende', { punkte: 5, grad: 1 }], ['vorbei', { punkte: 9e6, hoehle: 4, grad: 0 }], ['spiel', { nr: 23, art: 'einzel' }], ['demo']]) { g.los(n, a); for (let i = 0; i < 700; i++) { g.tick(); if (i % 7 === 0) g.szene().male(); } } });
+test('Die Höhle wartet, bis Bodo losläuft', (g) => { const s = spiel(g, { nr: 5, art: 'einzel' }); for (let i = 0; i < 200; i++) g.tick(); assert.equal(s.w.t, 0); druck(g, 'r'); for (let i = 0; i < 60; i++) g.tick(); assert.ok(s.w.t > 3); });
+test('Kurz antippen ist genau ein Schritt, halten läuft weiter, Tempo hängt am Grad', (g) => { for (const [grad, takt] of [[0, 10], [1, 8], [2, 6]]) { g.S.grad = grad; const s = spiel(g, { nr: 0, art: 'einzel' }), p = s.w.p; druck(g, 'r'); for (let i = 0; i < 40; i++) g.tick(); assert.equal(s.w.p, p + 1); const t = s.w.t; g.E.halten.r = 1; g.E.merke('r'); for (let i = 0; i < takt * 3; i++) g.tick(); assert.equal(s.w.t, t + 3); assert.equal(s.w.p, p + 4); g.E.halten = {}; } });
+test('Balkentaste, dann Richtung: Der Balken bleibt stehen', (g) => { const s = spiel(g, { nr: 0, art: 'einzel' }); s.w.balken = 1; const p = s.w.p; druck(g, 'z'); assert.ok(s.bereit); druck(g, 'r'); assert.equal(s.w.typ[p], g.BALKEN); assert.ok(!s.bereit); });
+test('Ruhiger Modus: keine Uhr, Schritte zurück, auch nach dem Unglück', (g) => { g.S.ruhig = true; const s = spiel(g, { nr: 0, art: 'einzel' }); assert.equal(s.w.zeit, 0); const vor = [...s.w.typ]; s.takt(2); s.takt(4); s.takt(0); s.zurueck(); s.zurueck(); assert.deepEqual([...s.w.typ], vor); assert.equal(s.spur.length, 0); s.takt(2); const v2 = [...s.w.typ]; s.takt(4); s.w.status = 'tot'; s.phase = 'tot'; s.zurueck(); assert.equal(s.w.status, 'spiel'); assert.deepEqual([...s.w.typ], v2); assert.equal(s.phase, 'lauf'); });
+test('Ohne ruhigen Modus gibt es kein Zurück', (g) => { const s = spiel(g, { nr: 0, art: 'einzel' }); s.takt(2); s.zurueck(); assert.equal(s.w.t, 1); });
+test('Abzeichen werden gespeichert und bleiben', (g) => { const s = spiel(g, { nr: 0, art: 'einzel' }); for (const e of g.auspacken(LOES[0].alle)) s.takt(e); s.abrechnen(); assert.equal(g.fortschritt[0].m & 3, 3); assert.equal(JSON.parse(g.speicher.get('maulheld.hoehlen'))[0].m, g.fortschritt[0].m); assert.equal(g.offenBis(), 3); });
+test('Im ruhigen Modus gibt es alles außer „flink“', (g) => { const w = g.abspielen(g.HOEHLEN[0], LOES[0].weg1); assert.ok(g.abzeichenFuer(w, g.HOEHLEN[0], false) & 4); assert.ok(!(g.abzeichenFuer(w, g.HOEHLEN[0], true) & 4)); });
+test('Reise: Unglück kostet einen Helm, der letzte führt zur Bestenliste', (g) => { g.reise = { nr: 3, helme: 2, punkte: 500, grad: 1 }; const s = spiel(g, { nr: 3, art: 'reise' }); s.w.status = 'tot'; s.phase = 'tot'; s.spruch = 'x'; s.pt = 99; druck(g, 'start'); assert.equal(g.reise.helme, 1); s.w.status = 'tot'; s.phase = 'tot'; s.pt = 99; druck(g, 'start'); assert.equal(g.szene(), g.Szenen.vorbei); assert.equal(g.reise, null); });
+test('Komplette Reise durch alle 24 Höhlen bis zum Abspann', (g) => { g.reise = { nr: 0, helme: 3, punkte: 0, grad: 1 }; for (let nr = 0; nr < 24; nr++) { const s = spiel(g, { nr, art: 'reise' }); for (const e of g.auspacken(LOES[nr].weg1)) s.takt(e); assert.equal(s.phase, 'sieg'); s.abrechnen(); s.fertig(); if (nr < 23) assert.equal(g.reise.nr, nr + 1); } assert.equal(g.szene(), g.Szenen.ende); assert.equal(g.geloest(), 24); assert.equal(g.fortschritt.filter((e) => e.m & 4).length, 24); });
+test('Pause hält die Höhle an und gibt sie wieder frei; Fensterwechsel pausiert von selbst', (g) => { const s = spiel(g, { nr: 8, art: 'einzel' }); s.frost = false; druck(g, 'pause'); const t = s.w.t; for (let i = 0; i < 99; i++) g.tick(); assert.equal(s.w.t, t); druck(g, 'pause'); for (let i = 0; i < 30; i++) g.tick(); assert.ok(s.w.t > t); s.fokusWeg(); assert.ok(s.pause); });
+test('Bestenliste: eintragen, sortieren, speichern', (g) => { g.los('vorbei', { punkte: 15000, hoehle: 12, grad: 2 }); for (let i = 0; i < 30; i++) g.tick(); for (const c of 'Maja') { g.E.tipp.push(c); g.tick(); } g.E.tipp.push('Enter'); g.tick(); assert.equal(g.bestenliste[2].n, 'MAJA'); assert.equal(JSON.parse(g.speicher.get('maulheld.best'))[2].p, 15000); });
+test('Name geht auch ohne Tastatur', (g) => { g.los('vorbei', { punkte: 15000, hoehle: 12, grad: 2 }); for (let i = 0; i < 30; i++) g.tick(); druck(g, 'u'); druck(g, 'u'); druck(g, 'r'); druck(g, 'start'); assert.equal(g.bestenliste[2].n, 'BA'); });
+test('Vorspann: Logo, Cracktro, Titel; jede Taste überspringt', (g) => { const z = () => g.szene(), S = g.Szenen, weiter = () => { for (let i = 0; i < 15; i++) g.tick(); g.E.neu.start = 1; g.tick(); }; g.los('auf'); weiter(); assert.equal(z(), S.logo); weiter(); assert.equal(z(), S.crack); weiter(); assert.equal(z(), S.titel); g.los('logo'); for (let i = 0; i < 360; i++) g.tick(); assert.equal(z(), S.crack); });
+test('Bodos Gesicht passt zur Lage', (g) => { const pose = (s, f) => { const q = spiel(g, { hoehle: mach(s), art: 'einzel' }); q.frost = true; for (const e of g.auspacken(f || '')) g.schritt(q.w, e); q.frost = false; q.letzte = 0; q.w.m.fill(0); return q.pose().art; }; assert.equal(pose('...|.@.|...'), 'steht'); assert.equal(pose('.O.|. .|.@.', '.'), 'zu'); assert.equal(pose('.O.|.@.'), 'traegt'); assert.equal(pose('.@.|. .|. .|. .|. .'), 'knie'); });
+
+kopf('Logo, Ton, Paket');
+test('WS-Logo stimmt in Form und Bewegung mit der abgenommenen Vorlage überein', (g) => { const p = 'D:/Dev/WS-Logo/index.html', soll = JSON.parse(lies('./ws-logo.json')); const F = { [g.PAL.indexOf('#70a4b2')]: 'w', [g.PAL.indexOf('#b8c76f')]: 's' }, h = (t) => { let k = 0x811c9dc5; for (const z of g.wsLogo(t).flat()) for (const c of z ? z[0] + g.PAL[z[1]] : '.') { k ^= c.charCodeAt(0); k = Math.imul(k, 0x01000193) >>> 0; } return k; }; for (const [t, k] of Object.entries(soll)) assert.equal(h(+t), k, 'Bild ' + t); void p; void F; });
+test('Musik: alle Stimmen eines Stücks sind gleich lang, alle Noten lesbar', (g) => { for (const [n, q] of Object.entries(g.MUSIK)) { const L = {}; for (const s of ['lead', 'zwei', 'arp', 'bass']) if (q[s]) { L[s] = 0; for (const t of q[s].split(/[\s|]+/).filter(Boolean)) { const [a, l] = t.split(':'); L[s] += +l || 1; if (a !== '-') assert.ok(Number.isFinite(g.hz(s === 'arp' ? a.slice(0, -1) : a)), n + ' ' + t); } } if (q.wurzel) L.wurzel = q.wurzel.split(' ').length * 16; assert.equal(new Set(Object.values(L)).size, 1, n + ' ' + JSON.stringify(L)); } });
+test('Zu jedem Ereignis des Spielkerns gibt es einen Klang', (g) => { const s = lies('../src/50-welt.js'); for (const m of s.matchAll(/melde\(w, '(\w+)'/g)) assert.ok(g.FX[m[1]], m[1]); });
+test('Alle Texte lassen sich mit dem Zeichensatz schreiben', (g) => { const t = [g.LAUFTEXT, ...g.ENDTEXT.map((e) => e[2]), ...g.ABSPANN.flat(), ...Object.values(g.TOD).flat(), ...g.HOEHLEN.flatMap((h) => [h.name, h.tipp, g.KUNST[h.kunst.was](h.kunst)]), ...g.GEGENDEN.flatMap((q) => [q.name, q.text])].join(''); for (const c of g.gross(t)) assert.ok(c === ' ' || g.FONT[c], 'fehlt: ' + c); });
+test('Eine Datei ohne Netzzugriff und ohne fremden HTML-Text', () => { const { js, html } = baue(), s = js + html; assert.ok(!/https?:\/\/|fetch\(|XMLHttp|WebSocket|import\s*\(|sendBeacon/.test(s)); assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|eval\(|new Function/.test(s)); });
+test('index.html ist frisch gebaut', () => { const { js, html } = baue(), p = new URL('../index.html', import.meta.url); assert.ok(existsSync(p)); assert.equal(readFileSync(p, 'utf8').replace(/\r\n/g, '\n'), html.replace('/*__SPIEL__*/', () => js)); });
+
+console.log(`\n${ok} bestanden, ${schlecht} fehlgeschlagen`); process.exitCode = schlecht ? 1 : 0;

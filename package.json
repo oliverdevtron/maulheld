@@ -1,0 +1,15 @@
+{
+  "name": "maulheld",
+  "version": "1.0.0",
+  "private": true,
+  "description": "MAULHELD – Große Klappe, weiche Knie. Ein Retro-Grab-und-Denkspiel mit Höhleneditor in einer HTML-Datei.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "test": "node tests/regression.mjs",
+    "loesen": "node tools/loesen.mjs",
+    "karten": "node tools/pruef-karten.mjs",
+    "bilder": "node tools/bilder.mjs"
+  }
+}
